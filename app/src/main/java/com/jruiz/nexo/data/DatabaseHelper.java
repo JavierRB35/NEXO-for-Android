@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 import com.jruiz.nexo.core.ProductCategorizer;
 import com.jruiz.nexo.core.QueryInterpreter;
 import com.jruiz.nexo.core.RuleClassifier;
+import com.jruiz.nexo.core.InboxIntentClassifier;
 import com.jruiz.nexo.core.RecurrenceEngine;
 import com.jruiz.nexo.core.JournalSynthesizer;
 import com.jruiz.nexo.core.PlaceEntry;
@@ -3196,6 +3197,54 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         v.put("status", "discarded");
         v.put("updated_at", System.currentTimeMillis());
         db.update("inbox_captures", v, TECHNICAL_GITHUB_GMAIL_WHERE, null);
+        return ids;
+    }
+
+    /**
+     * Capturas automáticas pendientes que, con el criterio de 3.8.0
+     * (InboxIntentClassifier), son meramente informativas: promociones, envíos,
+     * cargos, chats… Se calcula al vuelo; no modifica nada.
+     */
+    private JSONArray informationalPendingCaptureIds() {
+        JSONArray ids = new JSONArray();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id,raw_text,classification_json FROM inbox_captures WHERE status IN ('new','reviewing') " +
+                "AND source IN ('notification','sms-provider','gmail-api') ORDER BY id LIMIT 500", null)) {
+            long now = System.currentTimeMillis();
+            while (c.moveToNext()) {
+                String text = c.getString(1);
+                JSONObject classification;
+                try { classification = new JSONObject(c.getString(2) == null ? "{}" : c.getString(2)); }
+                catch (Exception e) { classification = new JSONObject(); }
+                if (classification.length() == 0) classification = RuleClassifier.classify(text).toJson();
+                if (!InboxIntentClassifier.decide(text, classification, now).actionable()) ids.put(c.getLong(0));
+            }
+        } catch (Exception ignored) {}
+        return ids;
+    }
+
+    public long getInformationalPendingCaptureCount() {
+        return informationalPendingCaptureIds().length();
+    }
+
+    /** Descarta (no borra) las capturas informativas. Devuelve los IDs para Deshacer. */
+    public JSONArray discardInformationalCaptures() {
+        JSONArray ids = informationalPendingCaptureIds();
+        if (ids.length() == 0) return ids;
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues v = new ContentValues();
+        v.put("status", "discarded");
+        v.put("updated_at", System.currentTimeMillis());
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < ids.length(); i++) {
+                db.update("inbox_captures", v, "id=? AND status IN ('new','reviewing')",
+                        new String[]{String.valueOf(ids.optLong(i))});
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
         return ids;
     }
 

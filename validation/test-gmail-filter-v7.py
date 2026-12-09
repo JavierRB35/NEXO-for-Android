@@ -24,7 +24,7 @@ assert 'shouldCaptureGmail' in flt
 
 # La fecha no se vuelve a interpretar con una regex independiente en el filtro.
 assert 'DATE_PATTERN' not in flt
-assert 'TemporalParser.parse(raw)' in flt
+assert 'InboxIntentClassifier.apply(raw, classification)' in flt
 assert 'isTechnicalNumericDate' in temporal
 assert 'TemporalParser.isTechnicalNumericDate' in semantic
 

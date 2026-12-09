@@ -2381,8 +2381,10 @@ function localCaptureAnalysis(fallback=false){
   if(!text)return;
   const pinned=String(state.capturePinnedType||'');
   const appointment=!!pinned&&isAppointmentType(pinned);
-  const local=parseNative(appointment?NexoNative.classifyAppointment(text):NexoNative.classify(text),{});
-  if(appointment)local.type='event';
+  // Solo un evento fijado usa el parser de citas. Una tarea, recordatorio o
+  // vencimiento propuesto por Inbox conserva su tipo al reanalizar.
+  const local=parseNative(pinned==='event'?NexoNative.classifyAppointment(text):NexoNative.classify(text),{});
+  if(appointment)local.type=pinned;
   state.classification=local;
   renderClassification(local,true);
   const message=fallback?'IA no disponible: se ha usado el algoritmo local. Revisa la cita.':
@@ -3357,11 +3359,13 @@ function renderInboxPanel(){
   const smsReady=!!sourceState.smsDirectEnabled&&!!sourceState.smsPermission&&!!sourceState.smsBaselined;
   const gmailReady=!!sourceState.gmailDirectEnabled&&!!sourceState.gmailAuthorized&&!!sourceState.gmailBaselined;
   const githubNoise=Math.max(0,Number(NexoNative.getTechnicalGithubGmailPendingCaptureCount()||0));
+  const infoNoise=Math.max(0,Number(NexoNative.getInformationalPendingCaptureCount?.()||0));
   let html=`<div class="inbox-source-health">
     <div><strong>Fuentes directas</strong><small><span class="${smsReady?'source-ok':'source-off'}">SMS ${smsReady?'activo':'no activo'}</span> · <span class="${gmailReady?'source-ok':'source-off'}">Gmail ${gmailReady?'activo':'no activo'}</span></small></div>
     <button id="inboxScanNowBtn" class="mini-button" type="button">Escanear ahora</button>
   </div>`;
   if(githubNoise)html+=`<div class="inbox-cleanup-card"><div><strong>${githubNoise} aviso${githubNoise===1?'':'s'} técnico${githubNoise===1?'':'s'} de GitHub</strong><small>Son capturas de CI/Actions acumuladas por el filtro anterior. Los correos originales no se modificarán.</small></div><button id="cleanupGithubInboxBtn" class="mini-button" type="button">Descartar juntos</button></div>`;
+  if(infoNoise)html+=`<div class="inbox-cleanup-card"><div><strong>${infoNoise} mensaje${infoNoise===1?'':'s'} sin cita ni tarea</strong><small>Promociones, envíos, cargos o chats que el filtro anterior dejó pasar. Se descartan del Inbox; puedes deshacerlo.</small></div><button id="cleanupInfoInboxBtn" class="mini-button" type="button">Descartar juntos</button></div>`;
   if(captures.length)html+=`<div class="search-section-label">Capturas recibidas</div><div class="stack">${captures.map(inboxCaptureCard).join('')}</div>`;
   if(legacy.length)html+=`<div class="search-section-label">Elementos pendientes de revisión</div><div class="stack">${legacy.map(itemCard).join('')}</div>`;
   if(!captures.length&&!legacy.length)html+='<div class="empty-state"><strong>Todo organizado</strong><div class="small muted">No hay contenido pendiente de revisar.</div></div>';
@@ -3379,6 +3383,16 @@ function renderInboxPanel(){
         renderInboxPanel();renderToday();
       },10000);
     },'Descartar');
+  });
+  $('#cleanupInfoInboxBtn')?.addEventListener('click',()=>{
+    const ids=parseNative(NexoNative.discardInformationalCaptures(),[]);
+    if(!ids.length){toast('No había mensajes informativos pendientes.');renderInboxPanel();return;}
+    renderInboxPanel();renderToday();
+    toast(`${ids.length} mensaje${ids.length===1?'':'s'} descartado${ids.length===1?'':'s'}.`,'Deshacer',()=>{
+      const restored=Number(NexoNative.restoreInboxCaptures(JSON.stringify(ids))||0);
+      toast(restored?`${restored} captura${restored===1?'':'s'} restaurada${restored===1?'':'s'}.`:'No se pudo restaurar la limpieza.');
+      renderInboxPanel();renderToday();
+    },10000);
   });
   bindItemButtons(root);
   root.querySelectorAll('[data-review-capture]').forEach(b=>b.addEventListener('click',()=>reviewInboxCapture(Number(b.dataset.reviewCapture))));

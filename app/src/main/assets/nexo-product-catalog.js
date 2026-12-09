@@ -2,7 +2,7 @@
 window.NexoProductCatalog = {
   "schemaVersion": 1,
   "versionName": "3.8.0",
-  "releaseNotes": "Inicio reúne tu día: lo que está en curso o lo siguiente, avisos de solapes y tareas vencidas y tomas que se resuelven con un toque. Las tareas vencidas ya no se marcan solas como hechas. El calendario recupera Semana, ahora un planificador por días, y Agenda. Herramientas, más ordenada. Sin cambios en tus datos. Opcional.",
+  "releaseNotes": "Inicio reúne tu día: lo siguiente, solapes, tareas vencidas y tomas con un toque. Las tareas vencidas ya no se cierran solas. El calendario recupera Semana (planificador por días) y Agenda. Inbox deja fuera promociones, envíos y chats: solo propone citas, tareas y vencimientos reales. Sin cambios en tus datos. Opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [

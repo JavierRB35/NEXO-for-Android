@@ -31,30 +31,32 @@ public final class GmailFilterSelfTest {
                 "fecha/hora de ejecución aisladas no justifican Inbox");
         expect(!gmail("Factura emitida el 02/10/2026"),
                 "una fecha informativa de factura no implica una acción");
-        expect(gmail("Cita de digestivo el 30/10 a las 11:00"),
+        expect(gmail("Cita de digestivo el 30/10/2031 a las 11:00"),
                 "una cita con fecha/hora debe capturarse");
         expect(gmail("Consulta el 03.07.2027"),
                 "una consulta con fecha legítima debe capturarse");
-        expect(gmail("Tu póliza vence el 30/11"),
+        expect(gmail("Tu póliza vence el 30/11/2031"),
                 "un vencimiento debe capturarse");
-        expect(gmail("Reserva confirmada para el 12/10 a las 21:30"),
+        expect(gmail("Reserva confirmada para el 12/10/2031 a las 21:30"),
                 "una reserva confirmada debe capturarse");
         expect(gmail("Recoge tu pedido mañana"),
                 "una acción concreta para el usuario debe capturarse");
         expect(gmail("Rv: Recordatorio: Cumpleaños de Valentin Miragany\nSu aviso para Cumpleaños de Valentin Miragany\n27/09/2026\nTodo el día"),
                 "un recordatorio reenviado de cumpleaños debe capturarse");
 
-        JSONObject explained=RuleClassifier.classify("Tu póliza vence el 30/11").toJson();
-        expect(NotificationCandidateFilter.shouldCaptureGmail("Tu póliza vence el 30/11",explained),
+        JSONObject explained=RuleClassifier.classify("Tu póliza vence el 30/11/2031").toJson();
+        expect(NotificationCandidateFilter.shouldCaptureGmail("Tu póliza vence el 30/11/2031",explained),
                 "vencimiento esperado");
         expect(!explained.optString("candidateReason","").isBlank(),"debe guardar candidateReason");
         expect(!explained.optString("candidateEvidence","").isBlank(),"debe guardar candidateEvidence");
-        expect("gmail-filter-v7".equals(explained.optString("filterRevision","")),"debe identificar gmail-filter-v7");
+        expect(explained.optString("filterRevision","").startsWith("gmail-filter-v7"),"debe identificar gmail-filter-v7");
+        expect(explained.optString("filterRevision","").contains("inbox-intent-v1"),"debe identificar la regla de intención");
 
-        // El filtro general conserva sensibilidad para SMS/notificaciones.
-        JSONObject sms=RuleClassifier.classify("03/10/2026").toJson();
-        expect(NotificationCandidateFilter.shouldCapture("03/10/2026",sms),
-                "el filtro general no debe endurecerse como Gmail");
+        // 3.8.0: SMS/notificaciones ya no capturan una fecha aislada; necesitan
+        // una cita, una petición o un vencimiento (InboxIntentClassifier).
+        JSONObject sms=RuleClassifier.classify("03/10/2031").toJson();
+        expect(!NotificationCandidateFilter.shouldCapture("03/10/2031",sms),
+                "una fecha aislada no es un compromiso");
 
         System.out.println("Gmail filter v7: contexto, fechas y evidencia OK");
     }

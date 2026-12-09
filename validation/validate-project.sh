@@ -81,6 +81,7 @@ python validation/test-input-hub-reliability.py
 python validation/test-gmail-filter-v7.py
 python validation/test-recurrence-edit-integrity.py
 sh validation/test-gmail-filter-v7.sh
+sh validation/test-inbox-intent.sh
 python validation/test-data-integrity-3_7_2.py
 python validation/test-nexo-familia-migration.py
 python validation/test-nexo-familia-cloud-sync.py

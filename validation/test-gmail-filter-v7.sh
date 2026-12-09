@@ -16,6 +16,7 @@ javac -encoding UTF-8 -d "$TMP" \
   app/src/main/java/com/jruiz/nexo/core/DescriptionExtractor.java \
   app/src/main/java/com/jruiz/nexo/core/LocalTitleEngine.java \
   app/src/main/java/com/jruiz/nexo/core/RuleClassifier.java \
+  app/src/main/java/com/jruiz/nexo/core/InboxIntentClassifier.java \
   app/src/main/java/com/jruiz/nexo/communications/NotificationCandidateFilter.java \
   validation/GmailFilterSelfTest.java
 

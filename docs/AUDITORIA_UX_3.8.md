@@ -26,6 +26,10 @@ Gravedad: **Crítica** (se pierde información o se induce a error) · **Alta**
 | 10 | Cabecera | La versión (`v3.7.98`) ocupaba espacio en cada pantalla; la fecha se repetía en Inicio. | Baja | La versión vive en *Acerca de Nexo*; en Inicio la fecha la protagoniza el propio día. |
 | 11 | Connect | Restos: llamadas `openConnectShareChoice` en Libros y Películas, icono `nx-icon-chat` sin uso. | Media | Eliminados. Prueba permanente `test-connect-removed.py` vigila clases, rutas, permisos, dependencias y llamadas. |
 | 12 | Copias | Una copia anterior a 3.7.91 con conversaciones de Connect **no se podía restaurar** en absoluto. | Alta | Se restauran todos los datos de Nexo y el historial cifrado se **archiva intacto** en `files/legacy_connect_archive/` (ni se descifra ni se borra). |
+| 13 | Calendario | Desde 3.7.95 las vistas **Semana** y **Agenda** eran inalcanzables (se retiró el selector). La semana, además, era una rejilla horaria ilegible en móvil. | Crítica | Selector segmentado Mes · Semana · Agenda. Semana rediseñada como planificador por días: carga ocupada, horarios completos, tareas vencidas, solapes y «+» por día. *Atrás* desde un día vuelve a la vista de origen. |
+| 14 | Calendario | El alta rápida proponía siempre 09:00 aunque fuera por la tarde, e inicio/fin ocupaban dos filas. | Media | Propone la siguiente hora en punto (hoy) y muestra inicio y fin en una fila. |
+| 15 | Inbox | El filtro de SMS/notificaciones aceptaba cualquier mensaje con una fecha, una hora o palabras como «consulta» o «evento»; el clasificador etiquetaba como *Cita* textos como «Consulta tu consumo» o «Tu consulta ha sido recibida». Resultado: la mayoría de mensajes entraban como evento. | Crítica | `InboxIntentClassifier` (`inbox-intent-v1`) común a las tres fuentes: exige cita/plan con fecha futura, petición dirigida al usuario, vencimiento, recordatorio o medicación; descarta promociones, envíos, cargos, seguridad, actividad social, hechos pasados y fechas ya ocurridas. Explica el motivo en «Por qué entró». |
+| 16 | Inbox | Lo ya acumulado seguía ahí; y al reanalizar una captura propuesta como tarea, el formulario la forzaba a evento. | Alta | Tarjeta «N mensajes sin cita ni tarea» → *Descartar juntos* con *Deshacer* (no borra). El reanálisis conserva el tipo fijado. |
 
 ## 2. Criterios de aceptación verificables
 
@@ -39,6 +43,9 @@ Gravedad: **Crítica** (se pierde información o se induce a error) · **Alta**
 | Accesos a la búsqueda | 3 redundantes | 1 |
 | Coste de pintar Inicio (emulador) | — | ~5 ms; resumen nativo ~99 ms, una sola llamada |
 | Índice global de búsqueda al abrir Inicio | No se crea | No se crea (verificado en `test-beta22-runtime.mjs`) |
+| Llegar a la vista Semana o Agenda | Imposible desde 3.7.95 | 1 toque (selector) |
+| Mensajes informativos que entran en Inbox (corpus de 37) | 27 de 37 por SMS/notificación, 8 de 37 por Gmail | 0 de 37 en ambas vías |
+| Compromisos reales capturados con su tipo (corpus de 18) | Tipos erróneos (nota/vencimiento para citas, nota para tareas) | 18 de 18 con el tipo correcto |
 
 ## 3. Validación
 
@@ -47,5 +54,6 @@ Gravedad: **Crítica** (se pierde información o se induce a error) · **Alta**
   realista y comprueba foco en curso, solape, vencidas, tomas, sin fecha y
   próximos días, además de la navegación de pestañas raíz y Herramientas.
 * Nuevas pruebas permanentes: `test-connect-removed.py`,
-  `test-home-today-data.py` (semántica de tareas vencidas y datos de Inicio).
+  `test-home-today-data.py` (semántica de tareas vencidas y datos de Inicio),
+  `test-inbox-intent.sh` (55 mensajes reales por SMS/notificación y por Gmail).
 * Capturas antes/después en emulador en los temas Vivo, Mediterráneo y Noche.

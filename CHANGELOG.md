@@ -1,11 +1,12 @@
-## Nexo 3.8.0 — Inicio como centro del día, semana planificable y Connect retirado
+## Nexo 3.8.0 — Inicio como centro del día, semana planificable, Inbox fiable y Connect retirado
 
 - **Inicio**: fecha y resumen del día; foco con lo que está en curso (con progreso) o lo siguiente, ruta y aviso de solapes; bloque *Requiere atención* con tareas vencidas y tomas de medicación resolubles con un toque y *Deshacer*; agenda de hoy cronológica con la marca de *ahora*; próximos días agrupados; tareas sin fecha. La frase del día pasa al final.
 - **Tareas**: dejan de autocompletarse al pasar su fecha; siguen pendientes como *vencidas*. Avisos, vencimientos y eventos conservan su semántica. No se reabren tareas cerradas en versiones anteriores.
 - **Calendario**: selector Mes · Semana · Agenda; la semana es un planificador por días con carga ocupada, horarios completos, tareas vencidas, solapes y «+» por día. Desde un día abierto en Semana o Agenda, *atrás* vuelve a esa vista. El alta rápida propone la siguiente hora en punto y muestra inicio y fin en una fila.
+- **Inbox**: nuevo clasificador de intención (`InboxIntentClassifier`, regla `inbox-intent-v1`) común a SMS, notificaciones y Gmail. Una fecha, una hora o palabras como «consulta» o «evento» ya no bastan: solo entran citas y planes con fecha futura, peticiones dirigidas a ti, vencimientos, recordatorios y medicación, cada uno con su tipo correcto. Quedan fuera promociones, envíos y seguimientos, cargos y transferencias, avisos de seguridad, actividad social, confirmaciones en pasado y fechas ya ocurridas. Las capturas pendientes que el filtro anterior dejó pasar se pueden descartar juntas con *Deshacer*. Al reanalizar una captura, una tarea ya no se convierte en evento.
 - **Navegación**: una sola búsqueda (pestaña Buscar); Notas e Inbox sin «atrás»; la versión vive en *Acerca de Nexo*. Herramientas agrupada en Organizar · Guardar y recordar · Ocio · Lugares y vehículos, con *Tareas y agenda* y *Personas*.
 - **Nexo Connect**: retirados los últimos restos (llamadas en Libros y Películas, icono de chat). Las copias anteriores a 3.7.91 con conversaciones se restauran y el historial cifrado se archiva intacto en el dispositivo.
-- Pruebas permanentes nuevas: `test-connect-removed.py`, `test-home-today-data.py`; prueba de ejecución de Inicio con datos realistas. Auditoría en `docs/AUDITORIA_UX_3.8.md`.
+- Pruebas permanentes nuevas: `test-connect-removed.py`, `test-home-today-data.py`, `test-inbox-intent.sh` (55 mensajes reales: informativos fuera, compromisos dentro con su tipo); prueba de ejecución de Inicio con datos realistas. Auditoría en `docs/AUDITORIA_UX_3.8.md`.
 - Misma base de datos (esquema 34), permisos y firma. Actualización opcional, versionCode 192.
 
 ## Nexo 3.7.98 — Agenda diaria más compacta
