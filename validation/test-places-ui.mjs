@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {JSDOM} from 'jsdom';
 const app=fs.readFileSync('app/src/main/assets/app.js','utf8');
-const section=app.slice(app.indexOf('function placeStatus('),app.indexOf('function renderParkingPanel('));
+const section=app.slice(app.indexOf('function placeStatus('),app.indexOf('function updateListCheck('));
 assert(section.startsWith('function placeStatus('));
 const dom=new JSDOM('<div id="panelTitle"></div><div id="panelSubtitle"></div><div id="panelAction"></div><div id="panelContent"></div><div id="modalBody"></div>',{url:'https://nexo.local/',runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window,d=w.document;
@@ -23,14 +23,17 @@ Object.defineProperty(w,'scrollY',{get:()=>scroll});
 w.openModal=(title,html)=>{d.querySelector('#modalBody').innerHTML=html;};
 w.closeModal=()=>{d.querySelector('#modalBody').innerHTML='';return true;};
 w.openPanel=()=>{throw Error('No volver a abrir el módulo');};
-w.confirmDeleteItem=()=>{};w.isPlaceType=t=>t==='place'||t==='restaurant';
+w.confirmDeleteItem=()=>{};w.fmtDate=()=>'hoy';w.refreshCurrent=()=>{};w.confirmGeneric=(t,m,ok)=>ok();let parkingOpened=0;w.openParkingModal=()=>{parkingOpened++;};w.isPlaceType=t=>t==='place'||t==='restaurant';
 w.NexoNative={
- getCollection:()=>JSON.stringify(data),getItem:id=>JSON.stringify(data.find(x=>x.id===id)||{}),
+ getLastParking:()=>'{}',getCollection:()=>JSON.stringify(data),getItem:id=>JSON.stringify(data.find(x=>x.id===id)||{}),
  savePlace:raw=>{let p=JSON.parse(raw),id=p.id||4,prior=data.find(x=>x.id===id)||{id,type:'place',createdAt:30};data=data.filter(x=>x.id!==id).concat({...prior,...p,id,subcategory:p.label});return JSON.stringify({ok:true,id});},
  openPlaceMap:x=>opened.push(x),shareNexoItem:()=>{},requestPlaceHere:()=>{requests++;}
 };
 w.eval(section);
 w.renderPlacesPanel();
+// 3.8.1: la tarjeta de Aparcamiento encabeza Lugares.
+assert.ok(d.querySelector('.nx-parking-card--empty'),'Falta la tarjeta de aparcamiento en Lugares');
+d.querySelector('#placesParkingSave').click();assert.equal(parkingOpened,1);
 assert.equal(d.querySelector('[data-place-count="all"]').textContent,'3');
 assert.equal(d.querySelector('[data-place-count="visited"]').textContent,'1');
 assert.equal(d.querySelector('[data-place-count="unclassified"]').textContent,'1');

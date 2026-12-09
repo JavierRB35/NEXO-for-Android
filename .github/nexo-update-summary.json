@@ -1,4 +1,4 @@
 {
   "versionName": "3.8.1",
-  "notes": "Medicación: nueva casilla «No se puede omitir» en cada tratamiento. Si la marcas, «Omitir» desaparece de la app, del aviso y de la voz, y la toma solo puede marcarse como tomada. Tus tratamientos actuales no cambian. Opcional."
+  "notes": "Avisos por defecto según la categoría (Mi salud: el día antes y 1 h antes), editables en Ajustes. Resumen a las 8:00 solo si hay eventos. Medicación: «No se puede omitir» y unidades restantes con aviso de reposición. Aparcamiento pasa a Lugares. Se retira la IA externa: todo se interpreta en el móvil. Opcional."
 }

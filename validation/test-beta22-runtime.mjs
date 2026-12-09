@@ -125,7 +125,6 @@ const expected={
   quotes:'Frases',
   medications:'Medicación',
   places:'Lugares',
-  parking:'Aparcamiento',
   history:'Historial',
   backup:'Copia de seguridad'
 };

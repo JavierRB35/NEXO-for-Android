@@ -27,5 +27,6 @@ public class BootReceiver extends BroadcastReceiver {
         CalendarWatchScheduler.schedule(context);
         SmsWatchScheduler.schedule(context);
         GmailWatchScheduler.schedule(context);
+        MorningSummary.schedule(context);
     }
 }

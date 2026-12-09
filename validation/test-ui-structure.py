@@ -71,7 +71,7 @@ tools_start = html.index('<section class="screen" data-screen="tools"')
 tools_end = html.index('<section class="screen" data-screen="save"', tools_start)
 tools = html[tools_start:tools_end]
 # 3.8.0: Notas vive en la barra inferior; Tareas y agenda entra en Herramientas.
-for panel in ["appointments","recordings","lists","documents","journal","quotes","medications","places","parking"]:
+for panel in ["appointments","recordings","lists","documents","journal","quotes","medications","places"]:
     assert f'data-panel="{panel}"' in tools, f"Falta herramienta: {panel}"
 
 # Historial y Copia de seguridad se gestionan exclusivamente desde la rueda de Ajustes.

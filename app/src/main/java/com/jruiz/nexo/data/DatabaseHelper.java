@@ -1589,6 +1589,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             out.put("undatedTasks", queryItems(openTask + " AND due_at=0", null, "created_at DESC", 5));
             out.put("undatedTaskCount", scalar("SELECT COUNT(*) FROM items WHERE deleted_at=0 AND " + openTask + " AND due_at=0"));
             out.put("medicationToday", getMedicationTodayDoses());
+            out.put("medicationLowStock", getLowStockMedications());
         } catch (Exception ignored) {}
         return out;
     }
@@ -1956,6 +1957,38 @@ public class DatabaseHelper extends SQLiteOpenHelper {
      * Devuelve todas las apariciones fechadas de Nexo en un rango. Las series se expanden
      * en memoria; SQLite conserva solo la regla y las excepciones.
      */
+    /** Resumen matinal (3.8.1): eventos de hoy no cancelados, ordenados por hora. */
+    public JSONArray getTodayEventsForSummary() {
+        JSONArray out = new JSONArray();
+        try {
+            ZoneId zone = ZoneId.systemDefault();
+            LocalDate today = LocalDate.now(zone);
+            long start = today.atStartOfDay(zone).toInstant().toEpochMilli();
+            long end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1;
+            JSONArray all = getCalendar(start, end);
+            ArrayList<JSONObject> rows = new ArrayList<>();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject o = all.optJSONObject(i);
+                if (o == null || !"event".equals(o.optString("type"))) continue;
+                String status = o.optString("status", "active");
+                String occ = o.optString("occurrenceStatus", "");
+                if ("cancelled".equals(status) || "deleted".equals(status) || "deleted".equals(occ) || "cancelled".equals(occ)) continue;
+                long due = o.optLong("dueAt", 0L);
+                if (due > end) continue;
+                rows.add(o);
+            }
+            // Todo el día primero; después por hora.
+            rows.sort((a, b) -> {
+                boolean at = a.optBoolean("hasTime", false) && !a.optBoolean("allDay", false);
+                boolean bt = b.optBoolean("hasTime", false) && !b.optBoolean("allDay", false);
+                if (at != bt) return at ? 1 : -1;
+                return Long.compare(a.optLong("dueAt"), b.optLong("dueAt"));
+            });
+            for (JSONObject o : rows) out.put(o);
+        } catch (Exception ignored) {}
+        return out;
+    }
+
     public JSONArray getCalendar(long start, long end) {
         ArrayList<JSONObject> rows = new ArrayList<>();
         if (start <= 0 || end < start) return new JSONArray();
@@ -2721,10 +2754,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         // Una medicación marcada como «no se puede omitir» rechaza la omisión venga
         // de donde venga (botón, notificación antigua, voz o asistente).
         if("skipped".equals(st)&&!getMedication(medicationId).optBoolean("skipAllowed",true))return false;
+        String previous=getMedicationDoseStatus(medicationId,scheduledAt);
         ensureMedicationDose(medicationId,scheduledAt);
         ContentValues v=new ContentValues();v.put("status",st);v.put("action_at",System.currentTimeMillis());
         boolean ok=getWritableDatabase().update("medication_doses",v,"medication_id=? AND scheduled_at=?",new String[]{String.valueOf(medicationId),String.valueOf(scheduledAt)})>0;
         if(ok){
+            // 3.8.1: el stock (si se indicó) baja una unidad por toma realizada y
+            // se recupera si la toma vuelve a pendiente (Deshacer).
+            int stockDelta="taken".equals(st)&&!"taken".equals(previous)?-1:(!"taken".equals(st)&&"taken".equals(previous)?1:0);
+            if(stockDelta!=0)getWritableDatabase().execSQL("UPDATE medications SET stock_qty=MAX(0,stock_qty+?) WHERE id=? AND stock_qty IS NOT NULL",new Object[]{stockDelta,medicationId});
             JSONObject med=getMedication(medicationId);
             if(("taken".equals(st)||"skipped".equals(st))&&"once".equals(med.optString("scheduleMode"))){
                 ContentValues done=new ContentValues();done.put("active",0);done.put("updated_at",System.currentTimeMillis());
@@ -2757,6 +2795,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public JSONArray getMedicationDoses(long medicationId,long from,long to){JSONArray a=new JSONArray();JSONObject med=getMedication(medicationId);if(med.length()==0)return a;long cursor=from-1;int count=0;while(count<500){long at=getNextMedicationDose(medicationId,cursor);if(at<=0||at>to)break;JSONObject o=new JSONObject();try{o.put("medicationId",medicationId);o.put("name",med.optString("name"));o.put("dose",med.optString("dose"));o.put("scheduledAt",at);o.put("status",getMedicationDoseStatus(medicationId,at));o.put("skipAllowed",med.optBoolean("skipAllowed",true));}catch(Exception ignored){}a.put(o);cursor=at;count++;}return a;}
 
+    /** Tratamientos activos con stock indicado y en o por debajo del umbral de reposición. */
+    public JSONArray getLowStockMedications(){
+        JSONArray out=new JSONArray();JSONArray meds=getMedications("","active");
+        for(int i=0;i<meds.length();i++){JSONObject m=meds.optJSONObject(i);if(m==null||!m.has("stockQty")||!m.has("lowStockThreshold"))continue;
+            if(m.optDouble("stockQty",0)<=m.optDouble("lowStockThreshold",0))out.put(m);}
+        return out;
+    }
     public JSONArray getMedicationTodayDoses(){ZoneId z=ZoneId.systemDefault();LocalDate d=LocalDate.now();long from=d.atStartOfDay(z).toInstant().toEpochMilli(),to=d.plusDays(1).atStartOfDay(z).toInstant().toEpochMilli()-1;JSONArray out=new JSONArray(),meds=getMedications("","active");for(int i=0;i<meds.length();i++){JSONObject m=meds.optJSONObject(i);if(m==null)continue;JSONArray ds=getMedicationDoses(m.optLong("id"),from,to);for(int j=0;j<ds.length();j++){JSONObject x=ds.optJSONObject(j);if(x!=null){try{x.put("leadMinutes",m.optInt("leadMinutes",5));x.put("voiceEnabled",m.optBoolean("voiceEnabled",true));}catch(Exception ignored){}out.put(x);}}}ArrayList<JSONObject> list=new ArrayList<>();for(int i=0;i<out.length();i++)if(out.optJSONObject(i)!=null)list.add(out.optJSONObject(i));list.sort(Comparator.comparingLong(x->x.optLong("scheduledAt")));JSONArray sorted=new JSONArray();for(JSONObject x:list)sorted.put(x);return sorted;}
 
     public JSONObject getMoreSummary() {

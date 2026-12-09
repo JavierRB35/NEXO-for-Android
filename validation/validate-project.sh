@@ -66,8 +66,6 @@ python validation/test-temporal-status.py
 python validation/test-related-links.py
 node validation/test-list-quick-runtime.cjs
 python validation/test-version-identity.py
-python validation/test-nexo-ai-capture.py
-node validation/test-nexo-ai-capture-runtime.cjs
 python validation/test-contextual-voice-keyboard.py
 python validation/test-in-app-updates.py
 python validation/test-event-maps-ui.py
@@ -83,6 +81,7 @@ python validation/test-recurrence-edit-integrity.py
 sh validation/test-gmail-filter-v7.sh
 sh validation/test-inbox-intent.sh
 python3 validation/test-medication-no-skip.py
+python3 validation/test-decisiones-3_8_1.py
 python validation/test-data-integrity-3_7_2.py
 python validation/test-nexo-familia-migration.py
 python validation/test-nexo-familia-cloud-sync.py

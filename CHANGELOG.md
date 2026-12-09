@@ -1,9 +1,11 @@
-## Nexo 3.8.1 — Medicación que no se puede omitir
+## Nexo 3.8.1 — Avisos por categoría, resumen matinal, medicación y menos ruido
 
-- **Medicación**: casilla *No se puede omitir* en el formulario de cada tratamiento. Activada, desaparece *Omitir* en las tomas de hoy, en la notificación y en la voz («he omitido…» responde que esa medicación no se puede omitir); la tarjeta muestra *No omitible*.
-- La regla se impone en la base de datos: una omisión de esa medicación se rechaza venga de donde venga, también desde una notificación publicada antes del cambio.
-- Migración aditiva a esquema 35 (`medications.skip_allowed`, por defecto 1): todos los tratamientos existentes siguen pudiendo omitirse. Las copias anteriores se restauran y migran.
-- Prueba permanente `test-medication-no-skip.py`. Actualización opcional, versionCode 193.
+- **Avisos por categoría**: al crear un evento o tarea con fecha sin pedir aviso, Nexo propone los de su categoría (Mi salud y Acompañar: 1 día y 1 hora antes; Analítica: 1 día; Cumpleaños: el día y 1 semana antes; Vehículos/ITV: 30 días y 1 día; Seguros: 30 días; Trabajo: 15 min…). Son visibles y se pueden quitar en cada evento. *Ajustes › Avisos* permite editarlos o restablecerlos. Funciona también en el alta rápida del calendario, que ahora detecta la categoría por el título. Los eventos ya guardados no cambian.
+- **Resumen del día a las 8:00**: notificación con los eventos de hoy; si no hay ninguno, silencio. Se activa o desactiva en *Ajustes › Avisos* y se reprograma tras reiniciar el móvil.
+- **Medicación**: casilla *No se puede omitir* (sin *Omitir* en la app, la notificación ni la voz; la base de datos rechaza la omisión venga de donde venga). *Unidades disponibles* y *Avisar cuando queden*: cada toma marcada como tomada descuenta una unidad y *Deshacer* la devuelve; la tarjeta muestra lo que queda e Inicio avisa de *Reponer*.
+- **Aparcamiento** se integra en **Lugares** como tarjeta fija (ir al coche, actualizar, eliminar). Desaparece el módulo aparte en Herramientas; los accesos antiguos llevan a Lugares.
+- **IA externa retirada** (Gemini/Groq): la interpretación es 100 % local. Las claves que hubiera guardadas se borran del dispositivo al abrir la app.
+- Esquema 35 (`medications.skip_allowed`, aditiva). Pruebas nuevas: `test-medication-no-skip.py`, `test-decisiones-3_8_1.py`; alta rápida con avisos por categoría en `test-calendar-redesign.cjs`; Aparcamiento en `test-places-ui.mjs`. Actualización opcional, versionCode 193.
 
 ## Nexo 3.8.0 — Inicio como centro del día, semana planificable, Inbox fiable y Connect retirado
 

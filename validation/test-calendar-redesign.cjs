@@ -108,7 +108,9 @@ const quickContext={
   eventEndFromFields:(date,time,endDate,endTime,allDay)=>allDay?new Date(endDate+'T00:00:00').getTime()+86400000:new Date(endDate+'T'+endTime+':00').getTime(),
   addIsoDays:(date,days)=>{const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10);},
   parseNative:JSON.parse,
-  NexoNative:{saveCapture:payload=>{writes.push(JSON.parse(payload));return JSON.stringify(shouldSave?{ok:true,id:42}:{ok:false,error:'fallo simulado'});}},
+  CATEGORIES:['Mi salud','Tarea / Recado','Otro'],categoryLabel:v=>v||'Otro',
+  categoryDefaultAlerts:c=>c==='Mi salud'?[60,1440]:[],
+  NexoNative:{classify:t=>JSON.stringify(/dentista/i.test(t)?{category:'Mi salud'}:{}),saveCapture:payload=>{writes.push(JSON.parse(payload));return JSON.stringify(shouldSave?{ok:true,id:42}:{ok:false,error:'fallo simulado'});}},
   renderCalendar(){},toast(){},setTimeout:handler=>handler()
 };
 vm.createContext(quickContext);
@@ -177,3 +179,13 @@ assert.match(app.slice(app.indexOf('function navigateBack(){'),app.indexOf('func
   'Android Atrás regresa al mes antes de salir de Calendario');
 assert.match(script,/back\.hidden=view!=='day'/,'Flecha de regreso solo en el día: Semana y Agenda usan el selector');
 console.log('OK: mes → evento a su hora, mes → fecha vacía y Atrás → mes, sin selector');
+
+// 3.8.1: el alta rápida aplica los avisos por defecto de la categoría detectada.
+shouldSave=true;
+quickContext.openCalendarQuickCreate(selected,600,660);
+quickNode('calendarQuickTitle').value='Dentista';
+quickNode('calendarQuickSave').handlers.click();
+const dentist=writes[writes.length-1];
+assert.equal(dentist.category,'Mi salud');
+assert.deepEqual(dentist.reminderLeadMinutes,[60,1440]);
+console.log('Alta rápida con avisos por categoría OK');
