@@ -39,7 +39,8 @@ assert 'data-document-download="${id}"' in app
 # Pantallas de consulta/sistema sin flotantes.
 assert "if(['backup','inbox','history'].includes(panel)){voiceVisible=false;addVisible=false;}" in app
 assert "if(state.screen==='tools'||state.screen==='more'){voiceVisible=false;addVisible=false;}" in app
-assert "if(panel==='parking'){voiceVisible=false;}" in app
+# 3.8.1: Aparcamiento vive dentro de Lugares.
+assert "if(panel==='parking')panel='places';" in app
 assert "if(panel==='recordings'){voiceVisible=!modalOpen&&!recordingActive;addVisible=false;}" in app
 
 # Navegación y clasificación de Herramientas.
@@ -47,7 +48,7 @@ order = ["Organizar", "Guardar y recordar", "Ocio", "Lugares y vehículos", "Dat
 positions = [html.index(x) for x in order]
 assert positions == sorted(positions)
 assert 'data-nav="notes"' in html
-for panel in ("recordings","lists","documents","journal","quotes","medications","places","parking","history","backup"):
+for panel in ("recordings","lists","documents","journal","quotes","medications","places","history","backup"):
     assert f'data-panel="{panel}"' in html
 
 # Jerarquía visual verde acordada.

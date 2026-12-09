@@ -12,7 +12,7 @@ ui = read('app/src/main/assets/vehicles.js')
 app = read('app/src/main/assets/app.js')
 backup = read('app/src/main/java/com/jruiz/nexo/backup/NexoBackupManager.java')
 
-assert 'DB_VERSION = 34' in db
+assert 'DB_VERSION = 35' in db
 assert db.count('VehicleRepository.createTables(db);') == 2, 'Debe crearse tanto en instalación nueva como migración'
 assert 'oldVersion < 34' in db
 for table in ('vehicles', 'vehicle_services', 'vehicle_custom_operations', 'vehicle_due_rules'):

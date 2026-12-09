@@ -39,8 +39,6 @@ const PERSON_COLORS = [
 const state = {
   screen:'today', classification:null, attachment:null, inboxCaptureId:0, inboxCaptureOriginal:null, calendarUpdateItemId:0, lastPanel:null, currentList:null,
   userAdjusted:false, captureManualFields:new Set(), pendingSave:false, pendingSaveTimer:null, confirmAction:null,
-  captureAiTimer:0, captureAiActive:false, captureAiSerial:0, captureAiPendingId:0,
-  captureAiPendingText:'', captureAiDesiredText:'', captureAiLastSuccessfulText:'', captureAiSuppressed:false,
   calendarMonth:new Date(new Date().getFullYear(),new Date().getMonth(),1), calendarSelected:isoDateLocal(new Date()), calendarItems:[], calendarView:'month', calendarReturn:'more',
   capturePinnedDate:'', capturePinnedType:'', captureReturn:'today', voicePinnedDate:'', voicePinnedType:'', voiceBaseText:'',
   captureAlerts:[], captureSuggestedAlert:null, captureParticipantIds:[], todaySummaryExpanded:false, todaySummaryLines:[],
@@ -313,6 +311,20 @@ function humanLeadMinutes(minutes){
   if(m%60===0){const h=m/60;return `${h} hora${h===1?'':'s'} antes`;}
   return `${m} min antes`;
 }
+/* 3.8.1 · Avisos por defecto según la categoría. Valores recomendados; el usuario
+   los cambia en Ajustes › Avisos. Minutos de antelación (día completo: base 09:00). */
+const DEFAULT_CATEGORY_ALERTS={'Mi salud':[1440,60],'Acompañar (salud)':[1440,60],'Analítica':[1440],'Farmacia':[60],
+  'Cumpleaños':[0,10080],'Santo / Onomástica':[0],'Vehículos / ITV':[43200,1440],'Seguros':[43200],'Trabajo':[15],
+  'Viaje':[1440],'Colegio / Estudios':[1440]};
+function categoryAlertDefaultsMap(){
+  const stored=parseNative(NexoNative.getCategoryAlertDefaults?.()||'',null);
+  return stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:DEFAULT_CATEGORY_ALERTS;
+}
+function categoryDefaultAlerts(category){
+  const value=categoryAlertDefaultsMap()[categoryLabel(category)];
+  return normalizeAlertMinutes(Array.isArray(value)?value:[]);
+}
+function saveCategoryAlertDefaults(map){return !!NexoNative.setCategoryAlertDefaults?.(map?JSON.stringify(map):'');}
 function normalizeAlertMinutes(values){return [...new Set((values||[]).map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=5256000))].sort((a,b)=>a-b);}
 function getItemAlertMinutes(id){const rows=parseNative(NexoNative.getItemReminders(id),[]);return normalizeAlertMinutes(rows.map(r=>r.leadMinutes!==undefined?Number(r.leadMinutes):Number(r.leadDays||0)*1440));}
 function sameAlerts(a,b){const x=normalizeAlertMinutes(a),y=normalizeAlertMinutes(b);return x.length===y.length&&x.every((v,i)=>v===y[i]);}
@@ -430,7 +442,6 @@ function updateFloatingActions(){
   if(state.screen==='tools'||state.screen==='more'){voiceVisible=false;addVisible=false;}
   if(state.screen==='about'){voiceVisible=false;addVisible=false;}
   if(['backup','inbox','history'].includes(panel)){voiceVisible=false;addVisible=false;}
-  if(panel==='parking'){voiceVisible=false;}
   if(panel==='books'||panel==='media'||panel==='vehicles'){voiceVisible=false;}
   if(panel==='recordings'){voiceVisible=!modalOpen&&!recordingActive;addVisible=false;}
 
@@ -462,7 +473,6 @@ function updateFloatingActions(){
     contextualVoice.classList.toggle('hidden',!contextualEditorActive);
   }
 
-  const parking=panel==='parking'?parseNative(NexoNative.getLastParking(),{}):{};
   const addLabel=
     state.screen==='calendar'?'Nueva cita':
     panel==='appointments'?'Nueva cita':
@@ -475,8 +485,7 @@ function updateFloatingActions(){
     panel==='quotes'?'Nueva frase':
     panel==='medications'?'Nuevo medicamento':
     panel==='places'?'Nuevo lugar':
-    panel==='documents'?'Guardar documento':
-    panel==='parking'?(parking.id?'Actualizar aparcamiento':'Guardar aparcamiento'):'Añadir evento';
+    panel==='documents'?'Guardar documento':'Añadir evento';
 
   voice.classList.remove('is-recording');
   voice.setAttribute('aria-label',voiceLabel);voice.setAttribute('title',voiceLabel);
@@ -518,12 +527,6 @@ function runEventAddFab(){
   if(state.screen==='panel'&&state.lastPanel==='medications'){openMedicationComposer();return;}
   if(state.screen==='panel'&&state.lastPanel==='places'){openPlaceEditor();return;}
   if(state.screen==='panel'&&state.lastPanel==='documents'){openDocumentEditor();return;}
-  if(state.screen==='panel'&&state.lastPanel==='parking'){
-    const p=parseNative(NexoNative.getLastParking(),{});
-    if(p.id)confirmGeneric('Actualizar aparcamiento','Se sustituirá la ubicación guardada actualmente por tu posición actual.',()=>openParkingModal(),'Actualizar');
-    else openParkingModal();
-    return;
-  }
   if(state.screen==='panel'&&state.lastPanel==='appointments'){
     prepareQuickNoteForType('event',appointmentsWindowDateIso());
     return;
@@ -601,7 +604,6 @@ function runFloatingVoice(){
   if(state.screen==='panel'&&state.lastPanel==='recordings'){
     state.playingRecordingId='';NexoNative.stopRecordingPlayback();NexoNative.startRecording();toast('Iniciando grabación…');setTimeout(()=>{if(state.screen==='panel'&&state.lastPanel==='recordings')renderRecordingsPanel();},350);return;
   }
-  if(state.screen==='panel'&&state.lastPanel==='parking')return;
   if(state.screen==='panel'&&state.lastPanel==='lists'){
     if(state.currentList)startListVoiceFor(state.currentList);else chooseListForVoice();return;
   }
@@ -2341,41 +2343,6 @@ function prepareTimeGridAppointment(iso,startMinute,endMinute){
 function startVoiceCapture(pinnedDate='',pinnedType='') { state.voiceMode='capture'; const existing=(!pinnedDate&&state.screen==='save')?($('#captureText')?.value.trim()||''):''; state.voiceBaseText=existing;state.voicePinnedDate=pinnedDate||'';state.voicePinnedType=pinnedType||state.capturePinnedType||'event';navigate('save'); if(pinnedDate){state.capturePinnedDate=pinnedDate;state.capturePinnedType=pinnedType||'';state.captureReturn='today';clearCapture(true);state.voiceBaseText='';$('#captureDate').value=pinnedDate;$('#captureEndDate').value=pinnedDate;if(pinnedType)$('#captureType').value=pinnedType;refreshCaptureAlertEditor();} setInterpretationStatus('listening','Escuchando… puedes hacer una pausa corta'); NexoNative.startVoiceInput(); }
 
 
-function renderNexoAiSettings(){
-  const info=parseNative(NexoNative.getNexoAiSettings(),{});
-  const g=$('#nexoAiGeminiStatus'),r=$('#nexoAiGroqStatus'),toggle=$('#nexoAiGroqEnable'),automatic=$('#nexoAiAutomatic');
-  if(g)g.textContent=info.geminiConfigured?'Gemini configurado · '+String(info.geminiModel||''):'Gemini sin configurar';
-  if(r)r.textContent=info.groqConfigured?'Groq configurado · '+String(info.groqModel||''):'Groq sin configurar';
-  if(toggle){toggle.checked=!!info.groqEnabled;toggle.disabled=!info.groqConfigured;}
-  if(automatic){automatic.checked=!!info.autoEnabled;automatic.disabled=!info.geminiConfigured&&!info.groqConfigured;}
-}
-function saveNexoAiCredential(provider){
-  const input=$(provider==='gemini'?'#nexoAiGeminiKey':'#nexoAiGroqKey');
-  if(!input)return;
-  const key=input.value.trim();
-  if(!key&&!window.confirm('¿Eliminar la clave '+(provider==='gemini'?'Gemini':'Groq')+' guardada?'))return;
-  const result=parseNative(NexoNative.saveNexoAiKey(provider,key),{});
-  input.value='';renderNexoAiSettings();
-  toast(result.ok?(key?'Clave protegida en este dispositivo.':'Clave eliminada.'):(result.error||'No se pudo guardar la clave.'));
-}
-function setNexoAiAutomaticFromSettings(){
-  const checkbox=$('#nexoAiAutomatic'),enabled=!!checkbox?.checked;
-  if(enabled&&!window.confirm('¿Autorizar el envío automático del texto de tus citas a Gemini y a Groq como respaldo si ya has guardado su clave? Se analiza tras una pausa al escribir o al terminar el dictado. Los proveedores pueden aplicar cuotas o cargos. Nexo no enviará fichas, agenda ni contactos. Siempre revisarás antes de guardar.')){
-    checkbox.checked=false;return;
-  }
-  const result=parseNative(NexoNative.setNexoAiAutomatic(enabled),{});
-  if(!result.ok)toast(result.error||'No se pudo cambiar la IA automática.');
-  renderNexoAiSettings();
-}
-function resetNexoAiCapture(){
-  clearTimeout(state.captureAiTimer);
-  state.captureAiTimer=0;state.captureAiSerial=(state.captureAiSerial||0)+1;
-  state.captureAiActive=false;state.captureAiPendingId=0;
-  state.captureAiPendingText='';state.captureAiDesiredText='';
-  state.captureAiLastSuccessfulText='';state.captureAiSuppressed=false;
-  const btn=$('#captureAiAnalyze');
-  if(btn){btn.disabled=false;btn.textContent='✦ Reintentar con IA';}
-}
 function localCaptureAnalysis(fallback=false){
   const text=$('#captureText')?.value.trim()||'';
   if(!text)return;
@@ -2387,108 +2354,15 @@ function localCaptureAnalysis(fallback=false){
   if(appointment)local.type=pinned;
   state.classification=local;
   renderClassification(local,true);
-  const message=fallback?'IA no disponible: se ha usado el algoritmo local. Revisa la cita.':
+  const message=fallback?'Datos extraídos localmente. Revisa la cita.':
     (local.needsReview?(local.reason||'Hay un dato que conviene revisar.'):
     (appointment?'Datos extraídos localmente. Revisa la cita.':'Nexo ha clasificado el texto. Revisa la propuesta.'));
   setInterpretationStatus(fallback||local.needsReview?'review':'success',message);
 }
-function scheduleNexoAiCapture(text,immediate=false){
-  clearTimeout(state.captureAiTimer);
-  state.captureAiTimer=0;
-  state.captureAiDesiredText=text;
-  if(state.captureAiActive){
-    setInterpretationStatus('working','Texto cambiado: se interpretará al terminar la consulta actual…');
-    return;
-  }
-  if(text===state.captureAiLastSuccessfulText)return;
-  setInterpretationStatus('working','IA: preparando interpretación completa · Gemini → Groq → local…');
-  state.captureAiTimer=setTimeout(()=>{
-    state.captureAiTimer=0;
-    if(state.captureAiActive||state.screen!=='save'
-        ||text!==($('#captureText')?.value.trim()||'')||!isAppointmentType(captureReviewType()))return;
-    state.captureAiActive=true;
-    state.captureAiPendingText=text;
-    state.captureAiPendingId=++state.captureAiSerial;
-    const btn=$('#captureAiAnalyze');
-    if(btn){btn.disabled=true;btn.textContent='Interpretando…';}
-    NexoNative.analyzeNexoCapture(text,state.captureAiPendingId);
-  },immediate?0:1100);
-}
-/** Reintento manual: si no se autorizó el modo automático, confirma cada envío. */
-function requestNexoAiCapture(){
-  if(!isAppointmentType(captureReviewType())){toast('La IA solo interpreta citas y recordatorios.');return;}
-  const text=$('#captureText')?.value.trim()||'';
-  if(text.length<8||text.length>1800){toast('Escribe entre 8 y 1800 caracteres.');return;}
-  const settings=parseNative(NexoNative.getNexoAiSettings(),{});
-  if(!settings.geminiConfigured&&!(settings.groqConfigured&&settings.groqEnabled)){
-    localCaptureAnalysis(true);toast('Sin proveedor IA autorizado; se ha usado el algoritmo local.');return;
-  }
-  if(!settings.autoEnabled&&!window.confirm('¿Enviar únicamente este texto de captura a '+(settings.geminiConfigured?'Gemini':'Groq')+(settings.groqEnabled&&settings.geminiConfigured?' y a Groq si falla Gemini':'')+' para proponer todos los campos? No se guardará nada automáticamente.'))return;
-  state.captureAiSuppressed=false;state.captureAiLastSuccessfulText='';
-  scheduleNexoAiCapture(text,true);
-}
-function receiveNexoAiCapture(raw){
-  const result=parseNative(raw,{});
-  if(!state.captureAiActive||Number(result.requestId)!==state.captureAiPendingId)return;
-  const source=state.captureAiPendingText;
-  state.captureAiActive=false;state.captureAiPendingText='';state.captureAiPendingId=0;
-  const btn=$('#captureAiAnalyze');
-  if(btn){btn.disabled=false;btn.textContent='✦ Reintentar con IA';}
-  const current=$('#captureText')?.value.trim()||'';
-  if(!source||state.screen!=='save'||!isAppointmentType(captureReviewType()))return;
-  if(source!==current){
-    if(current)analyzeCapture(); // descarta respuesta antigua; reinterpreta solo el texto actual.
-    return;
-  }
-  if(!result.ok||!result.classification){
-    state.captureAiSuppressed=true; // sin nuevos reintentos automáticos en la misma captura.
-    localCaptureAnalysis(true);
-    return;
-  }
-  const proposal={...result.classification,type:'event'};
-  if(state.capturePinnedDate&&!captureFieldLocked('dateTime')){
-    proposal.dueDate=state.capturePinnedDate;
-    if(!proposal.dueEndDate||proposal.dueEndDate<state.capturePinnedDate)
-      proposal.dueEndDate=state.capturePinnedDate;
-  }
-  state.captureAiLastSuccessfulText=source;
-  state.captureAiSuppressed=false;
-  renderClassification(proposal,true);
-  const names=Array.isArray(proposal.personNames)?proposal.personNames:
-    (proposal.personName?[proposal.personName]:[]);
-  let personLabel='';
-  if(names.length&&!captureFieldLocked('participants')){
-    const people=parseNative(NexoNative.getPeople(),[]);
-    const selected=[],unmatched=[];
-    for(const name of names){
-      const normalized=familySearchNormalize(name);
-      const matches=people.filter(p=>familySearchNormalize(p.name)===normalized&&Number(p.id)>0);
-      if(matches.length===1)selected.push(Number(matches[0].id));
-      else unmatched.push(name);
-    }
-    if(!unmatched.length){
-      state.captureParticipantIds=normalizeParticipantIds(selected);
-      renderCapturePeopleAssignment();
-      personLabel=' · '+state.captureParticipantIds.length+' persona(s) vinculada(s)';
-    }else personLabel=' · revisa las personas mencionadas';
-  }
-  setInterpretationStatus('review',String(result.provider||'IA')+
-    ': campos propuestos'+personLabel+'. Revisa antes de guardar; no se ha guardado.');
-}
 function analyzeCapture(options={}){
+  // 3.8.1: interpretación 100 % local; la IA externa (Gemini/Groq) se retiró.
   const text=$('#captureText')?.value.trim()||'';
-  if(!text){resetNexoAiCapture();resetAnalysis();return;}
-  const pinned=String(state.capturePinnedType||'');
-  const appointment=!!pinned&&isAppointmentType(pinned);
-  const settings=parseNative(NexoNative.getNexoAiSettings(),{});
-  const authorized=!!settings.autoEnabled &&
-      (!!settings.geminiConfigured||!!settings.groqConfigured&&!!settings.groqEnabled);
-  if(appointment&&authorized&&!state.captureAiSuppressed&&text.length>=8&&text.length<=1800
-      &&!state.inboxCaptureId){
-    scheduleNexoAiCapture(text,!!options.immediate);
-    return;
-  }
-  clearTimeout(state.captureAiTimer);state.captureAiTimer=0;
+  if(!text){resetAnalysis();return;}
   localCaptureAnalysis(!!options.fallback);
 }
 
@@ -2509,7 +2383,6 @@ function captureReviewType(){
 function updateCaptureReviewMode(){
   const type=captureReviewType(),appointment=isAppointmentType(type);
   $('#captureEventFields')?.classList.toggle('hidden',!appointment);
-  $('#captureAiAnalyze')?.classList.toggle('hidden',!appointment);
   renderCaptureRelated();
   const hint=$('#captureRouteHint'),subtitle=$('#captureSubtitle'),save=$('#saveCaptureBtn');
   if(subtitle)subtitle.textContent=appointment
@@ -2598,7 +2471,8 @@ function renderClassification(a, fillForm=true) {
         state.captureAlerts=[];
         state.captureSuggestedAlert=parsedLeads[0] ?? (Math.max(0,Number(a.suggestedLeadDays)||30)*1440);
       }else{
-        state.captureAlerts=[];state.captureSuggestedAlert=null;
+        // Sin aviso pedido: se proponen los de la categoría (visibles y quitables).
+        state.captureAlerts=$('#captureDate').value?categoryDefaultAlerts($('#captureCategory').value):[];state.captureSuggestedAlert=null;
       }
     }
   }
@@ -2628,16 +2502,11 @@ function clearCapture(keepPinned=false) {
   $('#captureDetails').open=false;$('#captureHeading').textContent='Nueva cita';
   $('#captureCloneNotice')?.classList.add('hidden');
   const identity=$('#captureSenderInfo');if(identity){identity.innerHTML='';identity.classList.add('hidden');}
-  resetNexoAiCapture();
   $('#captureText').value=''; $('#attachmentChip').classList.add('hidden'); $('#attachmentChip').textContent='';
   resetAnalysis();
 }
 
 function saveCapture() {
-  if(state.captureAiActive||state.captureAiTimer){
-    toast('La IA está completando la cita. Revisa su propuesta antes de guardar.');
-    return;
-  }
   const text=$('#captureText').value.trim();
   if(!text && !$('#captureTitle').value.trim() && !$('#captureDescription').value.trim() && !state.attachment){toast('Escribe qué necesitas guardar.');return;}
   commitCapture();
@@ -3147,8 +3016,8 @@ function renderMore(){
   renderTranscriptionQualitySettings();
   renderCommunicationCaptureSettings();
   renderMedicationMessageSettings();
+  renderAlertSettings();
   renderUpdateStatus(NexoNative.getUpdateStatus());
-  renderNexoAiSettings();
 }
 
 function renderCommunicationCaptureSettings(){
@@ -3235,6 +3104,19 @@ function renderCommunicationCaptureSettings(){
 }
 
 function medicationOffsetLabel(offset){return offset<0?`${Math.abs(offset)} min antes`:offset===0?'Hora exacta':`+${offset} min`;}
+function renderAlertSettings(){
+  const toggle=$('#morningSummaryEnabled');if(toggle)toggle.checked=!!NexoNative.getMorningSummaryEnabled?.();
+  const host=$('#categoryAlertDefaults');if(!host)return;
+  const map=categoryAlertDefaultsMap();
+  host.innerHTML=CATEGORIES.filter(cat=>cat!=='Otro').map(cat=>{
+    const values=normalizeAlertMinutes(Array.isArray(map[cat])?map[cat]:[]);
+    const options=ALERT_PRESETS.filter(v=>!values.includes(v)).map(v=>`<option value="${v}">${esc(humanLeadMinutes(v))}</option>`).join('');
+    return `<div class="nx-cat-alert"><span class="nx-cat-alert__name">${esc(cat)}</span><div class="nx-cat-alert__chips">${values.length?values.map(v=>`<button type="button" class="nx-cat-alert__chip" data-cat-alert-remove="${escAttr(cat)}" data-cat-alert-value="${v}" aria-label="Quitar ${escAttr(humanLeadMinutes(v))} de ${escAttr(cat)}">${esc(humanLeadMinutes(v))} ×</button>`).join(''):'<small class="muted">Sin aviso</small>'}</div><select class="nx-cat-alert__add" data-cat-alert-add="${escAttr(cat)}" aria-label="Añadir aviso a ${escAttr(cat)}"><option value="">+ Añadir</option>${options}</select></div>`;
+  }).join('');
+  const update=(cat,fn)=>{const next={...categoryAlertDefaultsMap()};next[cat]=normalizeAlertMinutes(fn(Array.isArray(next[cat])?next[cat]:[]));if(!saveCategoryAlertDefaults(next))toast('No se pudo guardar el aviso.');renderAlertSettings();};
+  host.querySelectorAll('[data-cat-alert-remove]').forEach(b=>b.addEventListener('click',()=>update(b.dataset.catAlertRemove,list=>list.filter(v=>Number(v)!==Number(b.dataset.catAlertValue)))));
+  host.querySelectorAll('[data-cat-alert-add]').forEach(sel=>sel.addEventListener('change',()=>{if(sel.value==='')return;update(sel.dataset.catAlertAdd,list=>[...list,Number(sel.value)]);}));
+}
 function renderMedicationMessageSettings(){
   const host=$('#medicationMessageFields');if(!host)return;
   const rows=parseNative(NexoNative.getMedicationMessages(),[]);
@@ -3244,6 +3126,8 @@ function renderMedicationMessageSettings(){
 
 function openPanel(panel,options={}){
   if(panel==='tasks'||panel==='reminders')panel='appointments';
+  // 3.8.1: Aparcamiento vive dentro de Lugares.
+  if(panel==='parking')panel='places';
   if(panel==='appointments'&&!options.keepWindow)state.appointmentsWindow='';
   stopRecordingPolling();
   if(panel==='calendar'){navigate('calendar',options);return;}
@@ -3277,7 +3161,6 @@ function openPanel(panel,options={}){
   else if(panel==='recordings') renderRecordingsPanel();
   else if(panel==='places') renderPlacesPanel();
   else if(panel==='documents') renderCollectionPanel(panel);
-  else if(panel==='parking') renderParkingPanel();
   else if(panel==='vehicles') window.NexoVehicles.render();
 }
 function renderItemsPanel(items,empty){ $('#panelContent').innerHTML=items.length?`<div class="stack">${items.map(itemCard).join('')}</div>`:`<div class="empty-state">${esc(empty)}</div>`;bindItemButtons($('#panelContent')); }
@@ -3659,7 +3542,7 @@ function openHistoryEntry(h){
   if(type==='parking'){
     const row=parseNative(NexoNative.getLastParking(),{});
     if(Number(row.id)!==id){toast('Ese aparcamiento ya no está guardado.');return;}
-    openPanel('parking');return;
+    openPanel('places');return;
   }
   const item=parseNative(NexoNative.getItem(id),{});
   if(!item.id){toast('El elemento asociado ya no existe.');return;}
@@ -4283,13 +4166,13 @@ function medicationScheduleLabel(m){
 function medicationStatusLabel(s){return s==='taken'?'Tomado':s==='skipped'?'Omitido':s==='snoozed'?'Pospuesto':'Pendiente';}
 function medicationCard(m){
   const next=Number(m.nextDoseAt||0),active=m.active!==false;
-  return `<div class="med-card ${active?'':'med-inactive'}"><button type="button" class="med-card-open" data-open-medication="${m.id}"><div class="med-card-top"><div><div class="med-name">${esc(m.name||'Medicamento')}</div><div class="med-meta">${m.dose?`${esc(m.dose)} · `:''}${esc(medicationScheduleLabel(m))}</div></div><span class="med-voice">${m.voiceEnabled?'🔊':'🔕'}</span></div>${m.instructions?`<div class="med-instructions">${esc(m.instructions)}</div>`:''}<div class="med-next">${active&&next?`Próxima toma · <strong>${esc(fmtDate(next,true))}</strong>`:active?'Sin próxima toma programada':'Tratamiento finalizado'}</div></button><div class="record-card-actions">${recordIconAction('edit','Editar medicación',`data-open-medication="${m.id}"`)}${recordIconAction('share','Compartir medicación',`data-med-share="${m.id}"`)}${recordIconAction('trash','Eliminar medicación',`data-med-delete="${m.id}"`,'icon-action--danger')}</div></div>`;
+  return `<div class="med-card ${active?'':'med-inactive'}"><button type="button" class="med-card-open" data-open-medication="${m.id}"><div class="med-card-top"><div><div class="med-name">${esc(m.name||'Medicamento')}</div><div class="med-meta">${m.dose?`${esc(m.dose)} · `:''}${esc(medicationScheduleLabel(m))}</div>${m.skipAllowed===false?'<span class="med-no-skip">No omitible</span>':''}${medicationStockLabel(m)?`<div class="med-stock ${medicationLowStock(m)?'med-stock--low':''}">${esc(medicationStockLabel(m))}${medicationLowStock(m)?' · reponer':''}</div>`:''}</div><span class="med-voice">${m.voiceEnabled?'🔊':'🔕'}</span></div>${m.instructions?`<div class="med-instructions">${esc(m.instructions)}</div>`:''}<div class="med-next">${active&&next?`Próxima toma · <strong>${esc(fmtDate(next,true))}</strong>`:active?'Sin próxima toma programada':'Tratamiento finalizado'}</div></button><div class="record-card-actions">${recordIconAction('edit','Editar medicación',`data-open-medication="${m.id}"`)}${recordIconAction('share','Compartir medicación',`data-med-share="${m.id}"`)}${recordIconAction('trash','Eliminar medicación',`data-med-delete="${m.id}"`,'icon-action--danger')}</div></div>`;
 }
 function bindMedicationButtons(root=document){
   root.querySelectorAll('[data-open-medication]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openMedication(Number(b.dataset.openMedication));}));
   root.querySelectorAll('[data-med-share]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();shareMedicationCard(Number(b.dataset.medShare));}));
   root.querySelectorAll('[data-med-delete]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const id=Number(b.dataset.medDelete),m=parseNative(NexoNative.getMedication(id),{});confirmGeneric('Eliminar medicación','Se eliminará “'+(m.name||'este medicamento')+'” y sus avisos.',()=>{if(NexoNative.deleteMedication(id)){toast('Medicación eliminada');renderMedicationsPanel();}else toast('No se pudo eliminar');},'Eliminar');}));
-  root.querySelectorAll('[data-med-dose]').forEach(b=>b.addEventListener('click',()=>{const [id,at]=b.dataset.medDose.split(':').map(Number),status=b.dataset.medStatus;if(NexoNative.setMedicationDoseStatus(id,at,status)){toast(status==='taken'?'Toma marcada como realizada':'Toma marcada como omitida');renderMedicationsPanel();renderMedicationToday();}}));
+  root.querySelectorAll('[data-med-dose]').forEach(b=>b.addEventListener('click',()=>{const [id,at]=b.dataset.medDose.split(':').map(Number),status=b.dataset.medStatus;if(NexoNative.setMedicationDoseStatus(id,at,status)){toast(status==='taken'?'Toma marcada como realizada':'Toma marcada como omitida');renderMedicationsPanel();renderMedicationToday();}else if(status==='skipped')toast('Esta medicación no se puede omitir.');}));
 }
 
 function renderMedicationToday(){
@@ -4359,6 +4242,11 @@ function applyMedicationDoseVoiceStatus(dose,status){
   return ok;
 }
 function chooseMedicationDoseForVoice(candidates,status){
+  if(status==='skipped'){
+    const allowed=candidates.filter(d=>d.skipAllowed!==false);
+    if(candidates.length&&!allowed.length){toast(candidates.length===1?`${candidates[0].name||'Esta medicación'} no se puede omitir.`:'Estas medicaciones no se pueden omitir.');return;}
+    candidates=allowed;
+  }
   if(!candidates.length){toast('No he podido identificar qué toma quieres actualizar.');return;}
   if(candidates.length===1){applyMedicationDoseVoiceStatus(candidates[0],status);return;}
   openModal(status==='taken'?'¿Qué toma has realizado?':'¿Qué toma quieres marcar como omitida?',`<div class="scope-buttons medication-dose-choice">${candidates.map((d,i)=>`<button type="button" class="secondary-button" data-med-dose-choice="${i}"><strong>${esc(fmtTime(d.scheduledAt))}</strong><span>${esc(d.name||'Medicamento')}</span></button>`).join('')}</div>`);
@@ -4424,11 +4312,11 @@ function medicationTimeValue(ms){return ms?isoFromMs(ms).time:'';}
 function openMedicationComposer(prefill='',existing=null){
   const parsed=prefill?parseNative(NexoNative.parseMedication(prefill),{}):{};const m=existing||{};const editing=!!m.id;
   const mode=m.scheduleMode||parsed.scheduleMode||'';const times=(m.times||parsed.times||[]);const startDate=editing?medicationDateValue(m.startAt):(parsed.startDate||isoDateLocal(new Date()));const startTime=editing?medicationTimeValue(m.startAt):(parsed.startTime||'');
-  const intervalHours=editing&&m.intervalMinutes?Number(m.intervalMinutes)/60:(parsed.intervalMinutes?Number(parsed.intervalMinutes)/60:'');const endDate=editing?medicationDateValue(m.endAt):(parsed.endDate||'');const lead=editing?Number(m.leadMinutes??5):Number(parsed.leadMinutes??5);const voice=editing?m.voiceEnabled!==false:parsed.voiceEnabled!==false;
+  const intervalHours=editing&&m.intervalMinutes?Number(m.intervalMinutes)/60:(parsed.intervalMinutes?Number(parsed.intervalMinutes)/60:'');const endDate=editing?medicationDateValue(m.endAt):(parsed.endDate||'');const lead=editing?Number(m.leadMinutes??5):Number(parsed.leadMinutes??5);const voice=editing?m.voiceEnabled!==false:parsed.voiceEnabled!==false;const skipAllowed=editing?m.skipAllowed!==false:true;
   const warnings=(parsed.warnings||[]);
   const medHistory=editing?parseNative(NexoNative.getMedicationDoses(m.id,Date.now()-7*24*60*60*1000,Date.now()+24*60*60*1000),[]).filter(d=>Number(d.scheduledAt)<=Date.now()).slice(-20).reverse():[];
   const medHistoryHtml=medHistory.length?`<details class="details-box med-dose-history"><summary>Últimas tomas registradas</summary><div class="med-history-list">${medHistory.map(d=>`<div><strong>${esc(fmtDate(d.scheduledAt,true))}</strong><span>${d.status==='pending'?'Sin registrar':esc(medicationStatusLabel(d.status))}</span></div>`).join('')}</div></details>`:'';
-  openModal(editing?'Editar medicamento':'Nuevo medicamento',`<div class="medication-compose modal-form"><div class="med-safety"><strong>Nexo recuerda la pauta que tú introduces.</strong><span>No prescribe, no modifica dosis y no sustituye las indicaciones de un profesional sanitario.</span></div><div id="medWarnings" class="med-warnings ${warnings.length?'':'hidden'}">${warnings.map(w=>`<div>⚠ ${esc(w)}</div>`).join('')}</div><div class="form-grid"><label>Medicamento<input id="medName" type="text" value="${escAttr(m.name||parsed.name||'')}" placeholder="Nombre"></label><label>Dosis <span class="optional">(solo la que tú indiques)</span><input id="medDose" type="text" value="${escAttr(m.dose||parsed.dose||'')}" placeholder="Ej.: 500 mg"></label><label>Pauta<select id="medMode"><option value="" ${!mode?'selected':''}>Selecciona la pauta…</option><option value="interval" ${mode==='interval'?'selected':''}>Cada X horas</option><option value="times" ${mode==='times'?'selected':''}>Horas concretas</option><option value="once" ${mode==='once'?'selected':''}>Una sola toma</option></select></label><label id="medIntervalLabel">Cada cuántas horas<input id="medInterval" type="number" min="1" max="48" step="1" value="${escAttr(intervalHours)}" placeholder="Ej.: 8"></label><div id="medTimesLabel" class="hidden form-span-2 multi-time-field"><div class="multi-time-heading"><span class="form-field-label">Horas de toma</span><span class="optional">Selecciona cada hora con el reloj</span></div><div id="medTimesPicker" class="multi-time-picker"></div><button id="medAddTime" type="button" class="secondary-button multi-time-add">+ Añadir hora</button></div><label>Fecha de inicio<div class="date-wrap"><input id="medStartDate" type="date" value="${escAttr(startDate)}"></div></label><label id="medStartTimeLabel">Primera toma<div class="date-wrap"><input id="medStartTime" type="time" value="${escAttr(startTime)}"></div></label><label>Duración en días <span class="optional">(opcional)</span><input id="medDuration" type="number" min="1" max="3650" value="${escAttr(editing?'':parsed.durationDays||'')}" placeholder="Ej.: 7"></label><label>O hasta fecha <span class="optional">(opcional)</span><div class="date-wrap"><input id="medEndDate" type="date" value="${escAttr(endDate)}"></div></label><label class="form-span-2">Indicaciones <span class="optional">(solo si tú las has indicado)</span><input id="medInstructions" type="text" value="${escAttr(m.instructions||parsed.instructions||'')}" placeholder="Ej.: en ayunas, con comida"></label><label class="form-span-2">Motivo <span class="optional">(opcional)</span><input id="medReason" type="text" value="${escAttr(m.reason||parsed.reason||'')}"></label><label>Avisos<input type="text" value="-5, 0, +5, +10, +15 y +20 min" readonly aria-label="Secuencia fija de avisos"></label><label>Voz<span class="switch-row"><input id="medVoice" type="checkbox" ${voice?'checked':''}><span>Leer aviso en voz alta</span></span><button id="medTestVoice" type="button" class="mini-button med-test-voice"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-speaker"></use></svg> Probar voz</button></label>${editing?`<label>Tratamiento<span class="switch-row"><input id="medActive" type="checkbox" ${m.active!==false?'checked':''}><span>Activo</span></span></label>`:''}</div>${medHistoryHtml}<div class="med-confirm-note">Antes de guardar, revisa especialmente <strong>medicamento, dosis, horas y fecha de inicio</strong>. El micrófono flotante puede completar este formulario, pero nunca lo guarda automáticamente.</div></div><div class="modal-actions wrap-actions"><button id="medSave" class="primary-button">${editing?'Guardar cambios':'Confirmar tratamiento'}</button>${editing?'<button id="medDelete" class="danger-button">Eliminar tratamiento</button>':''}</div>`);
+  openModal(editing?'Editar medicamento':'Nuevo medicamento',`<div class="medication-compose modal-form"><div class="med-safety"><strong>Nexo recuerda la pauta que tú introduces.</strong><span>No prescribe, no modifica dosis y no sustituye las indicaciones de un profesional sanitario.</span></div><div id="medWarnings" class="med-warnings ${warnings.length?'':'hidden'}">${warnings.map(w=>`<div>⚠ ${esc(w)}</div>`).join('')}</div><div class="form-grid"><label>Medicamento<input id="medName" type="text" value="${escAttr(m.name||parsed.name||'')}" placeholder="Nombre"></label><label>Dosis <span class="optional">(solo la que tú indiques)</span><input id="medDose" type="text" value="${escAttr(m.dose||parsed.dose||'')}" placeholder="Ej.: 500 mg"></label><label>Pauta<select id="medMode"><option value="" ${!mode?'selected':''}>Selecciona la pauta…</option><option value="interval" ${mode==='interval'?'selected':''}>Cada X horas</option><option value="times" ${mode==='times'?'selected':''}>Horas concretas</option><option value="once" ${mode==='once'?'selected':''}>Una sola toma</option></select></label><label id="medIntervalLabel">Cada cuántas horas<input id="medInterval" type="number" min="1" max="48" step="1" value="${escAttr(intervalHours)}" placeholder="Ej.: 8"></label><div id="medTimesLabel" class="hidden form-span-2 multi-time-field"><div class="multi-time-heading"><span class="form-field-label">Horas de toma</span><span class="optional">Selecciona cada hora con el reloj</span></div><div id="medTimesPicker" class="multi-time-picker"></div><button id="medAddTime" type="button" class="secondary-button multi-time-add">+ Añadir hora</button></div><label>Fecha de inicio<div class="date-wrap"><input id="medStartDate" type="date" value="${escAttr(startDate)}"></div></label><label id="medStartTimeLabel">Primera toma<div class="date-wrap"><input id="medStartTime" type="time" value="${escAttr(startTime)}"></div></label><label>Duración en días <span class="optional">(opcional)</span><input id="medDuration" type="number" min="1" max="3650" value="${escAttr(editing?'':parsed.durationDays||'')}" placeholder="Ej.: 7"></label><label>O hasta fecha <span class="optional">(opcional)</span><div class="date-wrap"><input id="medEndDate" type="date" value="${escAttr(endDate)}"></div></label><label class="form-span-2">Indicaciones <span class="optional">(solo si tú las has indicado)</span><input id="medInstructions" type="text" value="${escAttr(m.instructions||parsed.instructions||'')}" placeholder="Ej.: en ayunas, con comida"></label><label class="form-span-2">Motivo <span class="optional">(opcional)</span><input id="medReason" type="text" value="${escAttr(m.reason||parsed.reason||'')}"></label><label>Unidades disponibles <span class="optional">(opcional)</span><input id="medStockQty" type="number" min="0" step="1" inputmode="numeric" value="${escAttr(m.stockQty??'')}" placeholder="Ej.: 20"></label><label>Avisar cuando queden <span class="optional">(opcional)</span><input id="medLowStock" type="number" min="0" step="1" inputmode="numeric" value="${escAttr(m.lowStockThreshold??'')}" placeholder="Ej.: 5"></label><label class="form-span-2">Unidad <span class="optional">(opcional)</span><input id="medStockUnit" type="text" value="${escAttr(m.stockUnit||'')}" placeholder="comprimidos, sobres…"><small class="muted">Cada toma marcada como tomada descuenta una unidad.</small></label><label>Avisos<input type="text" value="-5, 0, +5, +10, +15 y +20 min" readonly aria-label="Secuencia fija de avisos"></label><label>Voz<span class="switch-row"><input id="medVoice" type="checkbox" ${voice?'checked':''}><span>Leer aviso en voz alta</span></span><button id="medTestVoice" type="button" class="mini-button med-test-voice"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-speaker"></use></svg> Probar voz</button></label><label class="form-span-2 med-no-skip-field">Omisión<span class="switch-row"><input id="medNoSkip" type="checkbox" ${skipAllowed?'':'checked'}><span>No se puede omitir</span></span><small class="muted">Oculta «Omitir» en la app y en el aviso: la toma solo se podrá marcar como tomada.</small></label>${editing?`<label>Tratamiento<span class="switch-row"><input id="medActive" type="checkbox" ${m.active!==false?'checked':''}><span>Activo</span></span></label>`:''}</div>${medHistoryHtml}<div class="med-confirm-note">Antes de guardar, revisa especialmente <strong>medicamento, dosis, horas y fecha de inicio</strong>. El micrófono flotante puede completar este formulario, pero nunca lo guarda automáticamente.</div></div><div class="modal-actions wrap-actions"><button id="medSave" class="primary-button">${editing?'Guardar cambios':'Confirmar tratamiento'}</button>${editing?'<button id="medDelete" class="danger-button">Eliminar tratamiento</button>':''}</div>`);
   state.medicationEditor={id:Number(m.id||0),editing};
   document.body.classList.add('medication-editor-open');
   requestAnimationFrame(updateFloatingActions);
@@ -4455,15 +4343,18 @@ function openMedicationComposer(prefill='',existing=null){
     const name=$('#medName').value.trim(),scheduleMode=$('#medMode').value,startDate=$('#medStartDate').value,startTime=$('#medStartTime').value,times=readMedTimes(),intervalHours=Number($('#medInterval')?.value||0);
     if(!name){toast('Indica el nombre del medicamento.');return;}if(!scheduleMode){toast('Selecciona la pauta del medicamento.');return;}if(!startDate){toast('Indica la fecha de inicio.');return;}if(scheduleMode==='interval'&&(!intervalHours||intervalHours<=0)){toast('Indica cada cuántas horas debe repetirse.');return;}if(scheduleMode==='interval'&&!startTime){toast('Indica la hora de la primera toma.');return;}if(scheduleMode==='once'&&!startTime){toast('Indica la hora de la toma.');return;}if(scheduleMode==='times'&&!times.length){toast('Indica las horas concretas de las tomas.');return;}
     const startAt=dateTimeToMs(startDate,scheduleMode==='times'?'00:00':startTime),endAt=medicationEndAt(startDate,$('#medDuration').value,$('#medEndDate').value);if(scheduleMode==='once'&&!editing&&startAt<=Date.now()){toast('La hora de esta única toma ya ha pasado. Revisa fecha y hora.');return;}if(endAt&&endAt<startAt){toast('La fecha final debe ser posterior al inicio.');return;}
-    const payload={name,dose:$('#medDose').value.trim(),reason:$('#medReason').value.trim(),instructions:$('#medInstructions').value.trim(),scheduleMode,intervalMinutes:scheduleMode==='interval'?Math.round(intervalHours*60):0,times:scheduleMode==='times'?times:[],startAt,endAt,leadMinutes:5,voiceEnabled:$('#medVoice').checked,active:editing?$('#medActive').checked:true,sourceText:String(prefill||m.sourceText||'').trim()};
+    const payload={name,dose:$('#medDose').value.trim(),reason:$('#medReason').value.trim(),instructions:$('#medInstructions').value.trim(),scheduleMode,intervalMinutes:scheduleMode==='interval'?Math.round(intervalHours*60):0,times:scheduleMode==='times'?times:[],startAt,endAt,leadMinutes:5,voiceEnabled:$('#medVoice').checked,skipAllowed:!$('#medNoSkip').checked,stockQty:medNumberOrNull('#medStockQty'),lowStockThreshold:medNumberOrNull('#medLowStock'),stockUnit:$('#medStockUnit').value.trim(),active:editing?$('#medActive').checked:true,sourceText:String(prefill||m.sourceText||'').trim()};
     let ok;if(editing){payload.id=m.id;ok=!!NexoNative.updateMedication(JSON.stringify(payload));}else ok=Number(NexoNative.saveMedication(JSON.stringify(payload)))>0;
     if(!ok){toast('No se pudo guardar. Revisa la pauta.');return;}closeModal();if(!editing&&state.screen==='save')clearCapture();toast(editing?'Tratamiento actualizado':(NexoNative.canScheduleExactAlarms()?'Tratamiento guardado · aviso 5 min antes':'Tratamiento guardado · activa alarmas exactas en Medicamentos para máxima puntualidad'),'','',5000);if(state.screen==='panel'&&state.lastPanel==='medications')renderMedicationsPanel();else if(state.screen==='save'){navigateBack();}else refreshCurrent();
   });
   if(editing)$('#medDelete').addEventListener('click',()=>confirmGeneric('Eliminar tratamiento',`Se eliminará ${m.name} y su historial de tomas.`,()=>{if(NexoNative.deleteMedication(m.id)){closeModal();toast('Tratamiento eliminado');if(state.screen==='panel'&&state.lastPanel==='medications')renderMedicationsPanel();else refreshCurrent();}}));
 }
 
+function medNumberOrNull(sel){const raw=String($(sel)?.value??'').trim();if(raw==='')return null;const n=Number(raw);return Number.isFinite(n)&&n>=0?Math.floor(n):null;}
+function medicationStockLabel(m){if(m.stockQty===undefined||m.stockQty===null)return '';const n=Math.max(0,Math.floor(Number(m.stockQty)||0)),unit=String(m.stockUnit||'').trim()||(n===1?'unidad':'unidades');return `Quedan ${n} ${unit}`;}
+function medicationLowStock(m){return m.stockQty!==undefined&&m.stockQty!==null&&m.lowStockThreshold!==undefined&&m.lowStockThreshold!==null&&Number(m.stockQty)<=Number(m.lowStockThreshold);}
 function openMedication(id){const m=parseNative(NexoNative.getMedication(id),{});if(m.id)openMedicationComposer('',m);}
-function medicationDoseRows(rows){if(!rows.length)return '<div class="empty-state">No hay tomas previstas para hoy.</div>';return `<div class="med-dose-list">${rows.map(d=>`<div class="med-dose-row ${esc(d.status)}"><div class="med-dose-time">${esc(fmtTime(d.scheduledAt))}</div><div class="med-dose-main"><strong>${esc(d.name)}</strong><span>${d.dose?esc(d.dose):'Dosis no indicada'} · ${esc(medicationStatusLabel(d.status))}</span></div>${d.status==='pending'||d.status==='snoozed'?`<div class="med-dose-actions"><button class="mini-button primary" data-med-dose="${d.medicationId}:${d.scheduledAt}" data-med-status="taken">✓ Tomado</button><button class="mini-button" data-med-dose="${d.medicationId}:${d.scheduledAt}" data-med-status="skipped">Omitir</button></div>`:''}</div>`).join('')}</div>`;}
+function medicationDoseRows(rows){if(!rows.length)return '<div class="empty-state">No hay tomas previstas para hoy.</div>';return `<div class="med-dose-list">${rows.map(d=>`<div class="med-dose-row ${esc(d.status)}"><div class="med-dose-time">${esc(fmtTime(d.scheduledAt))}</div><div class="med-dose-main"><strong>${esc(d.name)}</strong><span>${d.dose?esc(d.dose):'Dosis no indicada'} · ${esc(medicationStatusLabel(d.status))}</span></div>${d.status==='pending'||d.status==='snoozed'?`<div class="med-dose-actions"><button class="mini-button primary" data-med-dose="${d.medicationId}:${d.scheduledAt}" data-med-status="taken">✓ Tomado</button>${d.skipAllowed===false?'<span class="med-no-skip" title="Esta medicación no se puede omitir">No omitible</span>':`<button class="mini-button" data-med-dose="${d.medicationId}:${d.scheduledAt}" data-med-status="skipped">Omitir</button>`}</div>`:''}</div>`).join('')}</div>`;}
 function renderMedicationsPanel(){
   state.lastPanel='medications';
   const active=parseNative(NexoNative.getMedications('','active'),[]),history=parseNative(NexoNative.getMedications('','history'),[]),today=parseNative(NexoNative.getMedicationTodayDoses(),[]);
@@ -4480,7 +4371,6 @@ function renderMedicationsPanel(){
 
 window.NexoUI={
   onUpdateStatusChanged(raw){renderUpdateStatus(raw);},
-  onNexoAiCapture(raw){receiveNexoAiCapture(raw);},
   onPlaceLocation(raw){onPlaceLocationResult(raw);},
   onPlaceLocationError(message){onPlaceLocationError(message);},
   onHeaderWeather(raw){
@@ -4787,6 +4677,7 @@ function init(){
   $$('[data-app-version]').forEach(el=>{el.textContent='v'+appVersion;el.setAttribute('aria-label','Versión '+appVersion);});
   state.displayMode=String(NexoNative.getDisplayMode()||'comfortable');applyDisplayMode(state.displayMode,false);
   CATEGORIES.forEach(c=>{const o=document.createElement('option');o.value=o.textContent=c;$('#captureCategory').appendChild(o);}); $('#captureCategory').value='Otro';bindCategorySelectIcon('#captureCategory');
+  $('#captureCategory').addEventListener('change',()=>{if(captureFieldLocked('alerts')||!$('#captureDate').value)return;state.captureAlerts=categoryDefaultAlerts($('#captureCategory').value);refreshCaptureAlertEditor();});
   setInterpretationStatus('idle','Interpretación local preparada');
   document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.nav==='notes')openPanel('notes',{root:true});else if(b.dataset.nav==='inbox')openPanel('inbox',{root:true});else if(b.dataset.nav==='calendar'){resetCalendarToToday();navigate('calendar',{root:true,scrollY:0});}else navigate(b.dataset.nav,{root:true});}));
   $('#settingsBtn').addEventListener('click',()=>navigate('more'));
@@ -4858,27 +4749,13 @@ function init(){
     toast(enabled?'Activando escucha de Calendar…':'Escucha de Calendar desactivada');
     setTimeout(renderCommunicationCaptureSettings,500);
   });
+  $('#morningSummaryEnabled')?.addEventListener('change',e=>{NexoNative.setMorningSummaryEnabled?.(!!e.target.checked);toast(e.target.checked?'Resumen de las 8:00 activado':'Resumen de las 8:00 desactivado');});
+  $('#categoryAlertReset')?.addEventListener('click',()=>confirmGeneric('Restablecer avisos','Se recuperan los avisos recomendados para cada categoría. Los eventos ya guardados no cambian.',()=>{saveCategoryAlertDefaults(null);renderAlertSettings();toast('Avisos recomendados restablecidos');},'Restablecer'));
   $('#resetMedicationMessages')?.addEventListener('click',()=>{NexoNative.resetMedicationMessages();renderMedicationMessageSettings();toast('Frases restauradas');});
   $('#calendarMonthPickerBtn').addEventListener('click',openCalendarMonthPicker);
   $('#calendarBackToMonth')?.addEventListener('click',returnCalendarToMonth);
   $('#searchFilter').addEventListener('change',()=>runSearch());
   $('#captureText').addEventListener('input',()=>analyzeCapture());
-  $('#captureAiAnalyze')?.addEventListener('click',requestNexoAiCapture);
-  // Enlaces oficiales: usa el mismo Intent ACTION_VIEW que las demás URLs de Nexo.
-  for(const id of ['#nexoAiGeminiKeyLink','#nexoAiGroqKeyLink']){
-    const link=$(id);
-    link?.addEventListener('click',event=>{event.preventDefault();NexoNative.openExternal(link.href);});
-  }
-  $('#nexoAiSaveGemini')?.addEventListener('click',()=>saveNexoAiCredential('gemini'));
-  $('#nexoAiAutomatic')?.addEventListener('change',setNexoAiAutomaticFromSettings);
-  $('#nexoAiSaveGroq')?.addEventListener('click',()=>saveNexoAiCredential('groq'));
-  $('#nexoAiGroqEnable')?.addEventListener('change',()=>{
-    const check=$('#nexoAiGroqEnable');
-    if(check.checked&&!window.confirm('¿Autorizar Groq como respaldo? Solo cuando una consulta que hayas iniciado falle en Gemini por cuota, error temporal o timeout. Groq recibirá el mismo texto de captura.')){check.checked=false;return;}
-    const result=parseNative(NexoNative.setNexoAiFallback(!!check.checked),{});
-    if(!result.ok)toast(result.error||'No se pudo cambiar el respaldo.');
-    renderNexoAiSettings();
-  });
   bindEventLocationField('#captureLocation','#captureMapsUrl','#captureMapPreview',()=>markCaptureManual('location','mapsUrl'));
   const captureFieldMap={
     captureTitle:'title',captureDescription:'description',captureCategory:'category',captureLocation:'location',
@@ -4887,7 +4764,7 @@ function init(){
   Object.entries(captureFieldMap).forEach(([id,field])=>$('#'+id).addEventListener('change',()=>markCaptureManual(field)));
   $('#captureType').addEventListener('change',()=>{markCaptureManual('type');refreshCaptureAlertEditor();});
   $('#captureVoiceEnabled').addEventListener('change',()=>{markCaptureManual('alerts');if($('#captureVoiceEnabled').checked&&!state.captureAlerts.length&&$('#captureDate').value)setCaptureAlerts([0],true);else refreshCaptureAlertEditor();});
-  $('#captureDate').addEventListener('change',()=>{markCaptureManual('dateTime');if(!$('#captureDate').value){state.captureAlerts=[];state.captureSuggestedAlert=null;$('#reminderSuggestion').classList.add('hidden');}const start=$('#captureDate').value;if(start&&(!$('#captureEndDate').value||$('#captureEndDate').value<start))$('#captureEndDate').value=start;refreshCaptureAlertEditor();});
+  $('#captureDate').addEventListener('change',()=>{markCaptureManual('dateTime');if(!$('#captureDate').value){state.captureAlerts=[];state.captureSuggestedAlert=null;$('#reminderSuggestion').classList.add('hidden');}const start=$('#captureDate').value;if(start&&(!$('#captureEndDate').value||$('#captureEndDate').value<start))$('#captureEndDate').value=start;if(start&&!captureFieldLocked('alerts')&&!normalizeAlertMinutes(state.captureAlerts).length)state.captureAlerts=categoryDefaultAlerts($('#captureCategory').value);refreshCaptureAlertEditor();});
   $('#captureTitle').addEventListener('input',()=>markCaptureManual('title'));
   $('#captureDescription').addEventListener('input',()=>markCaptureManual('description'));
   $('#captureMapsUrl').addEventListener('input',()=>markCaptureManual('mapsUrl'));
@@ -5078,11 +4955,13 @@ function openCalendarQuickCreate(date=state.calendarSelected||isoDateLocal(new D
     const endDate=type==='event'&&!withoutTime&&finish<time?addIsoDays(chosen,1):chosen;
     const endAt=type==='event'?eventEndFromFields(chosen,time,endDate,finish,withoutTime,'Europe/Madrid'):dueAt;
     if(!Number.isFinite(dueAt)||dueAt<=0||!Number.isFinite(endAt)||endAt<dueAt){toast('Comprueba la fecha y la hora.');return;}
-    const payload={title:name,originalText:name,body:'',category:type==='task'?'Tarea / Recado':'Otro',
+    const guessed=categoryLabel(parseNative(NexoNative.classify(name),{}).category);
+    const category=CATEGORIES.includes(guessed)&&guessed!=='Otro'?guessed:(type==='task'?'Tarea / Recado':'Otro');
+    const payload={title:name,originalText:name,body:'',category,
       type,appointmentCapture:type==='event',dueAt,endAt,hasTime:!withoutTime,allDay:type==='event'&&withoutTime,
       durationMinutes:type==='event'?Math.max(0,Math.round((endAt-dueAt)/60000)):0,
       timeZone:'Europe/Madrid',priority:1,recurrence:'none',recurrenceRule:'',recurrenceUntil:0,
-      reminderLeadMinutes:[],voiceEnabled:false,needsReview:false,status:'pending',source:'manual'};
+      reminderLeadMinutes:categoryDefaultAlerts(category),voiceEnabled:false,needsReview:false,status:'pending',source:'manual'};
     const save=$('#calendarQuickSave');
     save.disabled=true;
     let response;
@@ -5412,7 +5291,9 @@ function renderPlacesPanel(){
   if(state.placeFilter==='unclassified'&&!state.places.some(i=>!placeStatus(i)))state.placeFilter='all';
   $('#panelTitle').textContent='Lugares';$('#panelSubtitle').textContent='Sitios por descubrir y lugares visitados';
   $('#panelAction').innerHTML='';
+  const parking=parseNative(NexoNative.getLastParking(),{});
   $('#panelContent').innerHTML=`<div class="places-library">
+    ${placesParkingCard(parking)}
     <label class="places-search">${uiIcon('search')} Buscar lugar<input id="placeSearch" type="search" placeholder="Nombre, tipo, descripción o dirección…" value="${escAttr(state.placeSearch)}"></label>
     <div class="places-filters" role="group" aria-label="Filtrar lugares">
       ${[['all','Todos'],['want','Quiero ir'],['visited','He estado'],['favorites','Favoritos'],...(state.places.some(i=>!placeStatus(i))?[['unclassified','Sin clasificar']]:[])].map(([key,label])=>`<button type="button" data-place-filter="${key}" aria-pressed="${state.placeFilter===key}" class="place-filter ${state.placeFilter===key?'active':''}">${key==='favorites'?uiIcon('heart'):key==='visited'?uiIcon('check'):key==='want'?uiIcon('pin'):''}${label} <span data-place-count="${key}">0</span></button>`).join('')}
@@ -5433,7 +5314,26 @@ function renderPlacesPanel(){
     renderPlacesList();
   }));
   $('#placeTypeFilter').addEventListener('change',e=>{state.placeTypeFilter=e.target.value;renderPlacesList();});
+  bindPlacesParkingCard(parking);
   renderPlacesList();updateFloatingActions();
+}
+/** 3.8.1: el aparcamiento es una tarjeta fija al principio de Lugares. */
+function placesParkingCard(p){
+  if(!p?.id)return `<section class="nx-parking-card nx-parking-card--empty" aria-label="Aparcamiento">
+    <div class="nx-parking-card__text"><strong>${uiIcon('car')} Aparcamiento</strong><small>Guarda dónde dejas el coche para volver con un toque.</small></div>
+    <button id="placesParkingSave" class="secondary-button" type="button">He aparcado aquí</button></section>`;
+  const note=String(p.body||p.locationText||'').trim();
+  return `<section class="nx-parking-card" aria-label="Aparcamiento">
+    <div class="nx-parking-card__text"><strong>${uiIcon('car')} ${esc(p.title||'Coche aparcado')}</strong>${note?`<span>${esc(note)}</span>`:''}<small>Guardado ${esc(fmtDate(p.createdAt||p.updatedAt,true))}</small></div>
+    <div class="nx-parking-card__actions"><button id="placesParkingGo" class="primary-button" type="button">${uiIcon('pin')} Ir al coche</button><button id="placesParkingSave" class="secondary-button" type="button">Actualizar</button><button id="placesParkingDelete" class="mini-button" type="button" aria-label="Eliminar aparcamiento">${uiIcon('trash')}</button></div></section>`;
+}
+function bindPlacesParkingCard(p){
+  $('#placesParkingGo')?.addEventListener('click',()=>NexoNative.openParkingDirections());
+  $('#placesParkingSave')?.addEventListener('click',()=>{
+    if(p?.id)confirmGeneric('Actualizar aparcamiento','Se sustituirá la ubicación guardada por tu posición actual.',()=>openParkingModal(),'Actualizar');
+    else openParkingModal();
+  });
+  $('#placesParkingDelete')?.addEventListener('click',()=>confirmGeneric('Eliminar aparcamiento','Se eliminará la ubicación guardada del coche.',()=>{const ok=NexoNative.deleteParking();toast(ok?'Aparcamiento eliminado':'No se pudo eliminar');refreshCurrent();}));
 }
 function renderPlacesList(){
   const candidates=placeCandidates(),rows=placeSort(candidates.filter(i=>placeMatch(i,state.placeFilter)));
@@ -5620,14 +5520,6 @@ function openPlaceEditor(id=0,prefill=null){
     }else openPanel('places');
     toast('Lugar guardado');
   });
-}
-function renderParkingPanel(){
-  const p=parseNative(NexoNative.getLastParking(),{});$('#panelTitle').textContent='Aparcamiento';$('#panelSubtitle').textContent='El último lugar donde has dejado el coche';
-  $('#panelAction').innerHTML='';
-  $('#panelContent').innerHTML=p.id?`<div class="parking-panel-card"><strong>${esc(p.title||'Coche aparcado')}</strong><p>${esc(p.body||p.locationText||'Ubicación guardada')}</p><p class="small muted">${esc(fmtDate(p.createdAt||p.updatedAt,true))}</p><div class="item-actions"><button id="parkingPanelDirections" class="primary-button">${uiIcon('pin')} Ir al coche</button><button id="parkingPanelDelete" class="danger-button">Eliminar ubicación</button></div></div>`:'<div class="empty-state">Aún no has guardado un aparcamiento. Usa + para guardar la ubicación actual del coche.</div>';
-  $('#parkingPanelDirections')?.addEventListener('click',()=>NexoNative.openParkingDirections());
-  $('#parkingPanelDelete')?.addEventListener('click',()=>confirmGeneric('Eliminar aparcamiento','Se eliminará la ubicación guardada del coche.',()=>{const ok=NexoNative.deleteParking();toast(ok?'Aparcamiento eliminado':'No se pudo eliminar');refreshCurrent();}));
-  updateFloatingActions();
 }
 function updateListCheck(id,checked,row){
   if(!row)return;

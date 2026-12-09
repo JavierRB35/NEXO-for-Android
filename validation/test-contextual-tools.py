@@ -31,7 +31,7 @@ assert "function startPlaceEditorVoice()" in app
 
 # Aparcamiento: solo + contextual; sin micrófono ni botón superior.
 assert "parkingPanelSave" not in app
-assert "if(panel==='parking'){voiceVisible=false;}" in app
+assert "if(panel==='parking')panel='places';" in app
 assert "Actualizar aparcamiento" in app
 
 # Documentos: + guarda; micrófono busca o dicta descripción en editor.
@@ -48,7 +48,7 @@ order = ["Organizar", "Guardar y recordar", "Ocio", "Lugares y vehículos", "Dat
 positions = [html.index(x) for x in order]
 assert positions == sorted(positions)
 assert 'data-nav="notes"' in html
-for panel in ("recordings","lists","documents","journal","quotes","medications","places","parking","history","backup"):
+for panel in ("recordings","lists","documents","journal","quotes","medications","places","history","backup"):
     assert f'data-panel="{panel}"' in html
 
 # Historial e Inbox son contextos de consulta: sin flotantes.
