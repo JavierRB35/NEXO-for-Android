@@ -1,0 +1,12 @@
+/* ==========================================================================
+   Nexo · Capa de navegación 3.8
+   Ajustes de estructura compartidos por todas las pantallas (sin color propio:
+   solo tokens --nx-*). Carga al final para resolver casos de composición.
+   ========================================================================== */
+
+/* Pestañas raíz (Notas, Inbox): sin columna reservada para «atrás». */
+.panel-header.panel-header--root{grid-template-columns:minmax(0,1fr)}
+@media(min-width:620px){
+  .panel-header.panel-header--root{grid-template-columns:minmax(0,1fr) auto}
+  .panel-header.panel-header--root #panelAction{grid-column:2}
+}

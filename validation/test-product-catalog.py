@@ -51,7 +51,7 @@ for module in modules:
 tools=html.split('data-screen="tools"',1)[1].split('data-screen="save"',1)[0]
 panels=set(re.findall(r'data-panel="([a-z]+)"',tools))
 mapped={
-    "notes":"notas","recordings":"grabaciones","lists":"listas",
+    "appointments":"calendario","recordings":"grabaciones","lists":"listas",
     "documents":"documentos","journal":"cuaderno","books":"libros",
     "media":"media","quotes":"frases","medications":"medicacion",
     "vehicles":"vehiculos","places":"lugares","parking":"aparcamiento"

@@ -58,7 +58,7 @@ assert "'cumpleanos':'cake'" in js
 home=html[html.index('id="homeDashboardContent"'):html.index('data-screen="tools"')]
 assert 'homeFamilyInfoTitle' not in home
 assert 'Accesos directos' not in home
-assert home.index('id="homeNowTitle"') < home.index('id="homeUpcomingTitle"')
+assert 'id="nxHomeToday"' in home and home.index('id="nxHomeToday"') < home.index('id="homeQuoteTitle"')
 
 # 8. Acciones compactas; Documentos replica editar/ver/descargar/eliminar de Nexo Familia.
 assert 'function recordIconAction' in js
@@ -76,8 +76,9 @@ assert '.icon-action' in css and '.icon-action--danger' in css
 assert '@JavascriptInterface public void sharePlainText' in main
 
 # 9. Versión visible en cabecera.
-assert 'id="headerVersion"' in html
-assert "$('#headerVersion')" in js
+# 3.8: la versión vive en «Acerca de Nexo»; la cabecera no la repite.
+assert 'id="headerVersion"' not in html
+assert "if($('#headerVersion'))" in js
 assert 'NexoNative.getAppVersion()' in js
 
 # 10. Maps desde formularios con ubicación.

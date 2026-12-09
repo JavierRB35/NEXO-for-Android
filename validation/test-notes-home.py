@@ -6,23 +6,19 @@ js=(root/'app/src/main/assets/app.js').read_text()
 java=(root/'app/src/main/java/com/jruiz/nexo/MainActivity.java').read_text()
 db=(root/'app/src/main/java/com/jruiz/nexo/data/DatabaseHelper.java').read_text()
 
-# Inicio compacto: Lo importante ahora -> Próximamente (sin bloque Accesos directos).
-important=html.index('id="homeNowTitle"')
-upcoming=html.index('id="homeUpcomingTitle"')
-assert important < upcoming, 'Orden de secciones de Inicio incorrecto'
+# Inicio 3.8: centro del día en un único contenedor, sin accesos directos ni contadores.
 home=html[html.index('id="homeDashboardContent"'):html.index('data-screen="tools"')]
+assert 'id="nxHomeToday"' in home
 assert 'Accesos directos' not in home and 'home-section--quick-access' not in home
 assert 'module-grid--family-info' not in home
-
-# El resumen ligero de Inicio conserva sus cuatro tarjetas.
 for control in ['homeTodayCard','homeTomorrowCard','homeWeekCard','homeCalendarCard']:
-    assert f'id="{control}"' in html, f'Falta tarjeta de Inicio: {control}'
-
+    assert f'id="{control}"' not in html, f'Contador obsoleto en Inicio: {control}'
 assert 'id="homeInboxPulseCard"' not in html, 'Inbox ahora debe estar en la navegación inferior'
 
 # Los cuatro módulos siguen accesibles desde Herramientas.
 tools=html[html.index('data-screen="tools"'):html.index('data-screen="save"')]
-for module in ['notes','medications','lists','documents']:
+assert 'data-nav="notes"' in html, 'Notas es una pestaña principal'
+for module in ['appointments','medications','lists','documents']:
     assert 'data-panel="'+module+'"' in tools, f'Falta el módulo de Herramientas: {module}'
 
 # El calendario completo sigue estando solo en su pantalla dedicada.

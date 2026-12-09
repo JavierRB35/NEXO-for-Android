@@ -694,6 +694,7 @@ function navigate(screen, options={}) {
   const moved=router.enter(route,{...options,currentScroll:window.scrollY});
   if(screen!=='panel'||route.panel!=='recordings')stopRecordingPolling();
   state.screen=screen;
+  document.body.dataset.nexoScreen=screen;
   if(screen==='panel'){state.lastPanel=route.panel;state.currentList=route.list;}
   $$('.screen').forEach(el=>el.classList.toggle('active',el.dataset.screen===screen));
   const active=screen==='panel'
@@ -738,27 +739,11 @@ function renderToday(dashboardOverride=null) {
   updateInboxBadge(dashboard.inboxCount);
   state.homeUpcoming=Array.isArray(dashboard.upcoming)?dashboard.upcoming:[];
 
-  const todayCount=Math.max(0,Number(dashboard.todayCount||0));
-  const tomorrowCount=Math.max(0,Number(dashboard.tomorrowCount||0));
-  const weekCount=Math.max(0,Number(dashboard.weekCount||0));
-
-  $('#homeTodayCount').textContent=String(todayCount);
-  $('#homeTodayHint').textContent=todayCount&&state.homeUpcoming.length?String(state.homeUpcoming[0].title||'Evento'):'Sin eventos previstos';
-  $('#homeTomorrowCount').textContent=String(tomorrowCount);
-  $('#homeTomorrowHint').textContent=tomorrowCount?tomorrowCount+' evento'+(tomorrowCount===1?'':'s'):'Sin eventos previstos';
-  $('#homeWeekCount').textContent=String(weekCount);
-  $('#homeWeekHint').textContent=weekCount?'Eventos en los próximos días':'Semana tranquila';
-
-  $('#homeCalendarHint').textContent='Ver todos';
-  $('#homeUpcomingList').innerHTML=state.homeUpcoming.length?state.homeUpcoming.map(homeUpcomingCard).join(''):'<div class="empty-card design-empty"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-calendar"></use></svg><strong>No hay próximos eventos.</strong><span>Añade el primero desde Agenda.</span></div>';
-  bindHomeUpcoming();
+  // Inicio 3.8: un único módulo pinta el centro del día con los datos del resumen.
+  window.NexoHome?.render(dashboard);
   if(state.homeLastQuoteDate!==isoDateLocal(new Date()))showRandomHomeQuote();
   if(state.homeTimelineVisible&&window.NexoTimeGrid)window.NexoTimeGrid.renderHome();
 
-  // El índice global puede leer miles de filas y transcripciones. Solo se crea
-  // cuando el usuario utiliza realmente el buscador de Inicio.
-  const q=$('#homeSearchInput')?.value.trim()||'';
-  if(q)runHomeSearch(q);
   requestAnimationFrame(updateFloatingActions);
 }
 
@@ -832,31 +817,12 @@ function bindHomeUpcoming(root=document){
   });
 }
 
-function runHomeSearch(query){
-  const q=String(query||'').trim(),section=$('#homeSearchResultsSection'),dash=$('#homeDashboardContent');
-  if(!q){section.classList.add('hidden');dash.classList.remove('hidden');$('#homeSearchResults').innerHTML='';return;}
-  if(!state.homeSearchIndexReady)buildFamilyStyleSearchIndex();
-  const results=familyStyleSearch(q,false);state.homeSearchResults=results;
-  dash.classList.add('hidden');section.classList.remove('hidden');$('#homeSearchCount').textContent=String(results.length);
-  $('#homeSearchResults').innerHTML=results.length?results.map((x,i)=>familySearchCard(x,i,true)).join(''):'<div class="empty-card">No hay coincidencias en tus datos.</div>';
-  $$('[data-family-search-home="1"]').forEach(b=>b.addEventListener('click',()=>openFamilySearchResult(state.homeSearchResults[Number(b.dataset.familySearchResult)])));
-}
-
 function openHomeToday(){
   if(window.NexoTimeGrid){window.NexoTimeGrid.showHome();return;}
   state.appointmentsWindow='today';
   state.appointmentsFilter='pending';
   openPanel('appointments',{keepWindow:true});
 }
-function openHomeTomorrow(){
-  state.appointmentsWindow='tomorrow';
-  state.appointmentsFilter='pending';
-  openPanel('appointments',{keepWindow:true});
-}
-function openHomeWeek(){
-  state.appointmentsWindow='week';state.appointmentsFilter='pending';openPanel('appointments',{keepWindow:true});
-}
-
 function renderParkingHomeCard(parking){
   const card=$('#parkingHomeCard');
   if(!card)return;
@@ -3287,6 +3253,9 @@ function openPanel(panel,options={}){
     vehicles:['Mis vehículos','Mantenimiento e historial de uno o varios coches']
   }[panel]||['Más',''];
   $('#panelTitle').textContent=cfg[0];$('#panelSubtitle').textContent=cfg[1];$('#panelAction').innerHTML='';
+  // Una pestaña raíz (Notas, Inbox) no tiene «atrás»: la barra inferior ya indica dónde estás.
+  $('#panelBack')?.classList.toggle('hidden',!!options.root);
+  $('#panelBack')?.parentElement?.classList.toggle('panel-header--root',!!options.root);
   if(panel==='appointments')renderAppointmentsPanel();
   else if(panel==='lists') renderListsPanel();
   else if(panel==='inbox') renderInboxPanel();
@@ -4665,8 +4634,10 @@ window.NexoUI={
   onBackupExported(raw){const r=parseNative(raw,{});toast('Copia de seguridad creada correctamente.', '', null, 4500);if(state.screen==='panel'&&state.lastPanel==='backup')renderBackupPanel();renderMore();},
   onBackupRestorePreview(raw){
     const p=parseNative(raw,{}),st=p.stats||{},when=Number(p.createdAt||0);
-    if(p.chatIncluded){openModal('Copia antigua con conversaciones','<p>Esta copia contiene conversaciones de Nexo Connect. Esta versión no puede recuperarlas. No se ha modificado ningún dato.</p><p>Para conservarlas, restáurala con Nexo 3.7.90.</p><div class="modal-actions"><button id="restoreLegacyClose" class="secondary-button">Cerrar</button></div>');$('#restoreLegacyClose').addEventListener('click',closeModal);return;}
-    openModal('Restaurar copia',`<div class="restore-preview"><div class="restore-check">✓</div><h3>COPIA VÁLIDA</h3><p>${when?`Creada el <strong>${esc(fmtDate(when,true))}</strong>.`:''}</p><div class="restore-stats"><span>${Number(st.items||0)} elementos</span><span>${Number(st.lists||0)} listas</span><span>${Number(st.journal||0)} Cuaderno</span><span>${Number(st.medications||0)} medicamentos</span><span>${Number(st.attachments||0)} adjuntos</span></div><div class="restore-warning"><strong>Importante</strong><p>Las fichas y los adjuntos actuales se sustituirán por los de esta copia. Antes de hacerlo, Nexo guardará una copia interna de seguridad.</p></div><div class="modal-actions"><button id="restoreCancelBtn" class="secondary-button">Cancelar</button><button id="restoreConfirmBtn" class="danger-button solid">Restaurar ahora</button></div></div>`);
+    // Copias anteriores a 3.7.91 con historial de Nexo Connect: se restauran los datos de Nexo y el
+    // historial antiguo se conserva archivado e intacto en el dispositivo.
+    const legacyNote=p.chatIncluded?'<p class="restore-legacy-note">Esta copia es de una versión anterior e incluye conversaciones de Nexo Connect, función ya retirada. Se restaurarán todos tus datos de Nexo y esas conversaciones se guardarán archivadas, sin modificarse.</p>':'';
+    openModal('Restaurar copia',`<div class="restore-preview"><div class="restore-check">✓</div><h3>COPIA VÁLIDA</h3><p>${when?`Creada el <strong>${esc(fmtDate(when,true))}</strong>.`:''}</p><div class="restore-stats"><span>${Number(st.items||0)} elementos</span><span>${Number(st.lists||0)} listas</span><span>${Number(st.journal||0)} Cuaderno</span><span>${Number(st.medications||0)} medicamentos</span><span>${Number(st.attachments||0)} adjuntos</span></div>${legacyNote}<div class="restore-warning"><strong>Importante</strong><p>Las fichas y los adjuntos actuales se sustituirán por los de esta copia. Antes de hacerlo, Nexo guardará una copia interna de seguridad.</p></div><div class="modal-actions"><button id="restoreCancelBtn" class="secondary-button">Cancelar</button><button id="restoreConfirmBtn" class="danger-button solid">Restaurar ahora</button></div></div>`);
     $('#restoreCancelBtn').addEventListener('click',closeModal);$('#restoreConfirmBtn').addEventListener('click',()=>{const b=$('#restoreConfirmBtn');b.disabled=true;b.textContent='Restaurando…';NexoNative.confirmRestoreBackup();});
   },
   onBackupRestored(raw){closeModal();toast('Copia restaurada. Recargando Nexo…','',null,5000);setTimeout(()=>window.location.reload(),900);},
@@ -4798,7 +4769,6 @@ function init(){
   CATEGORIES.forEach(c=>{const o=document.createElement('option');o.value=o.textContent=c;$('#captureCategory').appendChild(o);}); $('#captureCategory').value='Otro';bindCategorySelectIcon('#captureCategory');
   setInterpretationStatus('idle','Interpretación local preparada');
   document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.nav==='notes')openPanel('notes',{root:true});else if(b.dataset.nav==='inbox')openPanel('inbox',{root:true});else if(b.dataset.nav==='calendar'){resetCalendarToToday();navigate('calendar',{root:true,scrollY:0});}else navigate(b.dataset.nav,{root:true});}));
-  $('#globalSearchBtn').addEventListener('click',()=>navigate('search'));
   $('#settingsBtn').addEventListener('click',()=>navigate('more'));
   $('#shareNexoApp')?.addEventListener('click',shareNexoApp);
   $('#headerWeatherBtn')?.addEventListener('click',()=>NexoNative.openHeaderWeather());
@@ -4826,12 +4796,13 @@ function init(){
   if($('#headerVersion'))$('#headerVersion').textContent=runningVersion?'v'+runningVersion:'';
   document.querySelectorAll('[data-settings-section]').forEach(btn=>btn.addEventListener('click',()=>toggleSettingsAccordion(btn.dataset.settingsSection)));
   $('#peopleAddBtn')?.addEventListener('click',()=>openPersonEditor());
-  $('#homeSearchInput')?.addEventListener('input',e=>runHomeSearch(e.target.value));
-  $('#homeTodayCard')?.addEventListener('click',openHomeToday);
+  // Personas vive en Ajustes; desde Herramientas se abre directamente esa sección.
+  $$('[data-open-people]').forEach(b=>b.addEventListener('click',()=>{
+    navigate('more');
+    if(!document.querySelector('[data-settings-accordion="people"].settings-accordion--open'))toggleSettingsAccordion('people');
+    requestAnimationFrame(()=>document.querySelector('[data-settings-accordion="people"]')?.scrollIntoView({block:'start'}));
+  }));
   $('#homeTimeGridBack')?.addEventListener('click',()=>window.NexoTimeGrid?.hideHome());
-  $('#homeTomorrowCard')?.addEventListener('click',openHomeTomorrow);
-  $('#homeWeekCard')?.addEventListener('click',openHomeWeek);
-  $('#homeCalendarCard')?.addEventListener('click',()=>{state.appointmentsWindow='';state.appointmentsFilter='pending';openPanel('appointments');});
   $('#searchHistorical')?.addEventListener('change',e=>{state.searchHistorical=!!e.target.checked;if($('#searchInput').value.trim())runSearch();});
   $('#globalVoiceFab').addEventListener('click',runFloatingVoice);
   $('#calendarAddFab').addEventListener('click',runEventAddFab);
