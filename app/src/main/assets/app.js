@@ -1722,6 +1722,11 @@ function resetCalendarToToday(){
 }
 function returnCalendarToMonth(){
   if(state.screen!=='calendar'||state.calendarView==='month')return false;
+  if(state.calendarView==='day'&&['week','agenda'].includes(state.calendarDayOrigin)){
+    const origin=state.calendarDayOrigin;state.calendarDayOrigin='';
+    window.NexoCalendarViews?.setView(origin,false);
+    return true;
+  }
   state.calendarView='month';
   window.NexoCalendarViews?.showRegions('month');
   renderCalendar();
@@ -1729,6 +1734,7 @@ function returnCalendarToMonth(){
   return true;
 }
 function openCalendarDayFromMonth(iso,item=null){
+  state.calendarDayOrigin='month';
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(iso||'')))return;
   const day=new Date(iso+'T12:00:00');
   if(!Number.isFinite(day.getTime()))return;

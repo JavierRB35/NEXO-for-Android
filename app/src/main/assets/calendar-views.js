@@ -29,18 +29,27 @@
     try{NexoNative.setCalendarViewPreference(view);}catch(_){}
   }
   function syncSelector(){
-    const select=element('calendarViewSelect');
-    if(select)select.value=VIEWS.includes(state.calendarView)?state.calendarView:'month';
+    const view=VIEWS.includes(state.calendarView)?state.calendarView:'month';
+    const bar=element('calendarViewSwitch');
+    if(!bar)return;
+    bar.hidden=view==='day';
+    bar.querySelectorAll('[data-calendar-view]').forEach(b=>{
+      const on=b.dataset.calendarView===view;
+      b.classList.toggle('is-active',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
+    });
   }
   function showRegions(view){
     const regions={month:'calendarMonthRegion',week:'calendarWeekView',day:'calendarDayRegion',agenda:'calendarAgendaView'};
     Object.entries(regions).forEach(([name,id])=>{const node=element(id);if(node)node.hidden=name!==view;});
     const back=element('calendarBackToMonth');
-    if(back)back.hidden=view==='month';
+    // Semana y Agenda ya ofrecen «Mes» en el selector: solo el día necesita «atrás».
+    if(back)back.hidden=view!=='day';
     syncSelector();
   }
   function setView(view,remember=true){
     if(!VIEWS.includes(view))return;
+    // El día recuerda desde qué vista se abrió para volver a ella (contexto conservado).
+    if(view==='day'&&state.calendarView!=='day')state.calendarDayOrigin=state.calendarView;
     state.calendarView=view;
     if(remember)persist(view);
     showRegions(view);
@@ -92,30 +101,61 @@
     host.innerHTML=markup||'<p class="calendar-empty">Sin eventos ni tareas fechadas en estos 21 días.</p>';
     bindItems(host,items);
   }
+  /* Semana 3.8 · planificador por días pensado para móvil: carga de cada día,
+     día completo, citas con hora, tareas y solapes, sin columnas ilegibles. */
+  const PLAN_START=7*60,PLAN_END=22*60;
+  function busyMinutes(entries,iso){
+    const dayStart=new Date(iso+'T00:00:00').getTime();
+    const ranges=entries.filter(i=>timed(i)&&i.type==='event'&&!isDone(i)).map(i=>{
+      const s=Math.max(0,Math.round((Number(i.dueAt)-dayStart)/60000));
+      const e=Math.min(1440,Math.round((itemEffectiveEndAt(i)-dayStart)/60000));
+      return [Math.max(PLAN_START,s),Math.min(PLAN_END,Math.max(e,s+30))];
+    }).filter(([s,e])=>e>s).sort((x,y)=>x[0]-y[0]);
+    let total=0,cur=null;
+    ranges.forEach(r=>{if(!cur||r[0]>cur[1]){if(cur)total+=cur[1]-cur[0];cur=r.slice();}else cur[1]=Math.max(cur[1],r[1]);});
+    if(cur)total+=cur[1]-cur[0];
+    return total;
+  }
   function renderWeek(items,selected){
     const host=element('calendarWeekView');
     if(!host)return;
-    const start=weekStart(selected),columns=[];
+    const start=weekStart(selected),today=dateIso(new Date()),days=[];
     for(let j=0;j<7;j++){
       const iso=dayAfter(start,j),entries=inDay(items,iso);
-      const allDay=entries.filter(i=>!timed(i));
-      const timedItems=entries.filter(timed).map(i=>{
-        const bounds=new Date(iso+'T00:00:00').getTime(),startAt=Math.max(bounds,Number(i.dueAt)),endAt=Math.min(new Date(dayAfter(iso,1)+'T00:00:00').getTime(),itemEffectiveEndAt(i));
-        const date=new Date(startAt),clock=date.getHours()*60+date.getMinutes(),duration=Math.max(20,Math.round((endAt-startAt)/60000));
-        return {item:i,start:clock,end:Math.min(1440,clock+duration)};
-      });
-      const positioned=window.NexoTimeGrid?.assignColumns?window.NexoTimeGrid.assignColumns(timedItems):timedItems.map(x=>({...x,column:0,columns:1}));
-      columns.push('<div class="calendar-week-column"><button type="button" class="calendar-week-date'+(iso===selected?' selected':'')+'" data-calendar-date="'+iso+'">'+esc(dayName(iso))+'</button>'+
-        '<div class="calendar-week-all-day">'+allDay.map(i=>itemButton(i,'calendar-week-undated')).join('')+'</div>'+
-        '<div class="calendar-week-timeline">'+positioned.map(row=>{
-          const width=100/(row.columns||1),left=(row.column||0)*width;
-          return '<button type="button" class="calendar-week-event'+(isDone(row.item)?' calendar-item-done':'')+'" data-calendar-item="'+escAttr(eventIdentity(row.item))+'" style="top:'+(row.start*MINUTE_HEIGHT)+'px;height:'+Math.max(24,(row.end-row.start)*MINUTE_HEIGHT)+'px;left:'+left+'%;width:'+width+'%;--calendar-item-color:'+color(row.item)+'" title="'+escAttr(row.item.title||'Evento')+'"><small>'+labelTime(row.item)+'</small><strong>'+esc(row.item.title||'Evento')+'</strong></button>';
-        }).join('')+'</div></div>');
+      const allDay=entries.filter(i=>!timed(i)),timedItems=entries.filter(timed);
+      const conflicts=window.NexoHome?.findConflicts?window.NexoHome.findConflicts(entries):new Map();
+      const clashKey=i=>String(i.seriesId||i.id)+':'+String(i.occurrenceAt||i.dueAt||0);
+      const busy=busyMinutes(entries,iso),load=Math.round(busy/(PLAN_END-PLAN_START)*100);
+      const loadLabel=busy?(busy>=60?Math.floor(busy/60)+' h'+(busy%60?' '+busy%60+' min':''):busy+' min')+' ocupadas':'Libre';
+      const d=dateOf(iso);
+      const row=i=>{
+        const task=isTask(i),clash=conflicts.has(clashKey(i));
+        const end=timed(i)&&itemEffectiveEndAt(i)>Number(i.dueAt)?' – '+new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit'}).format(new Date(itemEffectiveEndAt(i))):'';
+        return '<button type="button" class="nx-week-item'+(isDone(i)?' is-done':'')+(task?' is-task':'')+'" data-calendar-item="'+escAttr(eventIdentity(i))+'" style="--calendar-item-color:'+color(i)+'">'+
+          '<span class="nx-week-item__time'+(task&&!isDone(i)&&iso<today?' is-overdue':'')+'">'+(timed(i)?esc(labelTime(i)+end):task?(!isDone(i)&&iso<today?'Vencida':'Tarea'):'Todo el día')+'</span>'+
+          '<span class="nx-week-item__title">'+icon(i)+'<strong>'+esc(i.title||'Sin título')+'</strong></span>'+
+          (clash?'<span class="nx-week-item__clash" aria-label="Se solapa con otra cita" title="Se solapa con otra cita">'+uiIcon('clock')+'</span>':'')+
+        '</button>';
+      };
+      days.push('<section class="nx-week-day'+(iso===today?' is-today':'')+(iso<today?' is-past':'')+'" aria-label="'+escAttr(longDay(iso))+'">'+
+        '<header class="nx-week-day__head">'+
+          '<button type="button" class="nx-week-day__date" data-calendar-date="'+iso+'" aria-label="Abrir '+escAttr(longDay(iso))+'">'+
+            '<span class="nx-week-day__weekday">'+esc(new Intl.DateTimeFormat('es-ES',{weekday:'short'}).format(d).replace('.',''))+'</span>'+
+            '<strong>'+d.getDate()+'</strong></button>'+
+          '<div class="nx-week-day__load"><span class="nx-week-day__bar" aria-hidden="true"><span style="width:'+Math.min(100,load)+'%"></span></span>'+
+            '<small>'+esc(entries.length?entries.length+(entries.length===1?' elemento':' elementos')+' · '+loadLabel:'Sin planes')+'</small></div>'+
+          '<button type="button" class="nx-week-day__add" data-calendar-add="'+iso+'" aria-label="Añadir el '+escAttr(longDay(iso))+'">'+uiIcon('plus')+'</button>'+
+        '</header>'+
+        (entries.length?'<div class="nx-week-day__items">'+allDay.map(row).join('')+timedItems.map(row).join('')+'</div>':'')+
+      '</section>');
     }
-    host.innerHTML='<div class="calendar-week-track">'+
-      '<div class="calendar-week-hours">'+Array.from({length:24},(_,h)=>'<span style="top:'+(132+h*60*MINUTE_HEIGHT)+'px">'+two(h)+':00</span>').join('')+'</div>'+
-      columns.join('')+'</div>';
+    host.innerHTML='<div class="nx-week">'+days.join('')+'</div>';
     host.querySelectorAll('[data-calendar-date]').forEach(btn=>btn.addEventListener('click',()=>{state.calendarSelected=btn.dataset.calendarDate;setView('day');}));
+    host.querySelectorAll('[data-calendar-add]').forEach(btn=>btn.addEventListener('click',()=>{
+      state.calendarSelected=btn.dataset.calendarAdd;
+      if(typeof openCalendarQuickCreate==='function')openCalendarQuickCreate(btn.dataset.calendarAdd);
+      else prepareQuickNoteForType('event',btn.dataset.calendarAdd);
+    }));
     bindItems(host,items);
   }
   function render(){
@@ -140,7 +180,11 @@
   }
   function init(){
     load();
-    element('calendarViewSelect')?.addEventListener('change',e=>setView(e.target.value));
+    element('calendarViewSwitch')?.querySelectorAll('[data-calendar-view]').forEach(b=>b.addEventListener('click',()=>{
+      if(b.dataset.calendarView===state.calendarView)return;
+      if(b.dataset.calendarView==='month'&&typeof returnCalendarToMonth==='function'){returnCalendarToMonth();syncSelector();return;}
+      setView(b.dataset.calendarView);
+    }));
     ['calendarWeekView','calendarDayRegion','calendarAgendaView'].forEach(id=>{
       const host=element(id);
       if(host&&typeof attachMonthSwipe==='function')attachMonthSwipe(host,()=>shift(-1),()=>shift(1));
