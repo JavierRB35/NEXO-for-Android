@@ -7,17 +7,15 @@ css=(root/'app/src/main/assets/styles.css').read_text(encoding='utf-8')
 db=(root/'app/src/main/java/com/jruiz/nexo/data/DatabaseHelper.java').read_text(encoding='utf-8')
 main=(root/'app/src/main/java/com/jruiz/nexo/MainActivity.java').read_text(encoding='utf-8')
 
-# Inicio: las cuatro decisiones acordadas.
-for token in ['homeTodayCard','homeTomorrowCard','homeWeekCard','homeCalendarCard']:
-    assert token in html, f'Falta tarjeta de Inicio: {token}'
-assert 'homeInboxPulseCard' not in html
-for label in ['Hoy','Mañana','7 días','Agenda']:
-    assert label in html
-assert 'data-nav="inbox"' in html
-for panel in ['notes','medications','lists','documents']:
+# Inicio 3.8: centro del día (sin tarjetas-contador ni buscador duplicado).
+home_js=(root/'app/src/main/assets/home-today.js').read_text(encoding='utf-8')
+for token in ['homeTodayCard','homeTomorrowCard','homeWeekCard','homeCalendarCard','homeInboxPulseCard','homeSearchInput']:
+    assert token not in html, f'Resto del Inicio anterior: {token}'
+assert 'id="nxHomeToday"' in html and 'data-nav="inbox"' in html and 'data-nav="search"' in html
+for panel in ['appointments','medications','lists','documents']:
     assert f'data-panel="{panel}"' in html
-assert 'Buscar persona, tarea, evento, lugar...' in html
-assert 'Próximamente' in html and 'homeUpcomingList' in html
+for heading in ['Requiere atención','Agenda de hoy','Próximos días','Tareas sin fecha']:
+    assert heading in home_js, f'Falta bloque de Inicio: {heading}'
 assert 'homeAgendaLink' not in html
 
 # 21 iconos de categoría exclusivos, con colores asignados.
@@ -36,7 +34,7 @@ for score in ['score+=120','score+=80','score+=55','score+=35','score+=70','scor
 for kind in ["kind:'member'","kind:'list'","kind:'medication'","kind:'journal'","kind:'inbox'","kind:'recording'"]:
     assert kind in js, f'Falta dominio global {kind}'
 assert 'searchHistorical' in html and 'includeHistorical' in js
-assert 'familyStyleSearch(q,false)' in js
+assert 'familyStyleSearch(q,!!state.searchHistorical)' in js
 
 # Próximamente usa el resumen ligero: ventana de 7 días, próxima ocurrencia
 # por serie y un máximo de 10 tarjetas sin expandir 740 días en JavaScript.
@@ -72,8 +70,8 @@ assert "WHEN recurrence<>'none' THEN 'pending'" in db
 assert 'isBeforeToday(effectiveEnd) ? "done" : "pending"' in db
 assert 'getFamilyStyleSearchIndex' in db and 'getFamilyStyleSearchIndex' in main
 
-# Inicio reserva la cuarta tarjeta a Agenda; la grabadora sigue en Herramientas.
-assert "homeCalendarCard" in html and "homeRecordCard" not in html
+# La grabadora sigue en Herramientas.
+assert "homeRecordCard" not in html
 assert 'data-panel="recordings"' in html and "NexoNative.startRecording()" in js
 
 print('Inicio, categorías, búsqueda, agenda y ciclo temporal con paridad Nexo Familia: OK')

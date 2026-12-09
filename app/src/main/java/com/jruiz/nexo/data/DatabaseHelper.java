@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 import com.jruiz.nexo.core.ProductCategorizer;
 import com.jruiz.nexo.core.QueryInterpreter;
 import com.jruiz.nexo.core.RuleClassifier;
+import com.jruiz.nexo.core.InboxIntentClassifier;
 import com.jruiz.nexo.core.RecurrenceEngine;
 import com.jruiz.nexo.core.JournalSynthesizer;
 import com.jruiz.nexo.core.PlaceEntry;
@@ -1431,7 +1432,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.update("items",done,
                 "deleted_at=0 AND due_at>0 " +
                 "AND (CASE WHEN end_at>0 THEN end_at ELSE due_at END)<CAST(? AS INTEGER) " +
-                "AND recurrence='none' AND type IN ('task','reminder','expiry') " +
+                // Las tareas NO se cierran solas: una tarea vencida sigue pendiente hasta que
+                // el usuario la completa. Solo avisos y vencimientos pasan a históricos.
+                "AND recurrence='none' AND type IN ('reminder','expiry') " +
                 "AND status_manual=0 AND status IN ('active','pending','postponed')",
                 new String[]{String.valueOf(start)});
 
@@ -1559,6 +1562,28 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             out.put("inboxCount",
                     scalar("SELECT COUNT(*) FROM items WHERE deleted_at=0 AND needs_review=1") +
                     getPendingInboxCaptureCount());
+
+            // Inicio 3.8 · centro del día: agenda completa de hoy (incluidas las ya
+            // pasadas y las que empezaron antes y siguen en curso), tareas que piden
+            // atención y tomas de medicación. Reutiliza la consulta acotada a 7 días.
+            JSONArray todayItems = new JSONArray();
+            for (int i=0;i<near.length();i++) {
+                JSONObject item = near.optJSONObject(i);
+                if (item == null || !isAppointmentTypeForStatus(item.optString("type"))) continue;
+                String status = item.optString("status","active"), occurrenceStatus = item.optString("occurrenceStatus","");
+                if ("cancelled".equals(status) || "deleted".equals(occurrenceStatus) || "cancelled".equals(occurrenceStatus)) continue;
+                long due = item.optLong("dueAt",0L), end = Math.max(due, item.optLong("endAt",0L));
+                if ((due >= start && due <= endToday) || (due < start && end >= start)) todayItems.put(item);
+            }
+            out.put("today", todayItems);
+            String openTask = "type='task' AND status IN ('pending','active','postponed')";
+            out.put("overdueTasks", queryItems(openTask + " AND due_at>0 AND due_at<? AND recurrence='none'",
+                    new String[]{String.valueOf(start)}, "due_at ASC", 20));
+            out.put("overdueTaskCount", scalar("SELECT COUNT(*) FROM items WHERE deleted_at=0 AND " + openTask +
+                    " AND due_at>0 AND due_at<" + start + " AND recurrence='none'"));
+            out.put("undatedTasks", queryItems(openTask + " AND due_at=0", null, "created_at DESC", 5));
+            out.put("undatedTaskCount", scalar("SELECT COUNT(*) FROM items WHERE deleted_at=0 AND " + openTask + " AND due_at=0"));
+            out.put("medicationToday", getMedicationTodayDoses());
         } catch (Exception ignored) {}
         return out;
     }
@@ -3172,6 +3197,54 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         v.put("status", "discarded");
         v.put("updated_at", System.currentTimeMillis());
         db.update("inbox_captures", v, TECHNICAL_GITHUB_GMAIL_WHERE, null);
+        return ids;
+    }
+
+    /**
+     * Capturas automáticas pendientes que, con el criterio de 3.8.0
+     * (InboxIntentClassifier), son meramente informativas: promociones, envíos,
+     * cargos, chats… Se calcula al vuelo; no modifica nada.
+     */
+    private JSONArray informationalPendingCaptureIds() {
+        JSONArray ids = new JSONArray();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id,raw_text,classification_json FROM inbox_captures WHERE status IN ('new','reviewing') " +
+                "AND source IN ('notification','sms-provider','gmail-api') ORDER BY id LIMIT 500", null)) {
+            long now = System.currentTimeMillis();
+            while (c.moveToNext()) {
+                String text = c.getString(1);
+                JSONObject classification;
+                try { classification = new JSONObject(c.getString(2) == null ? "{}" : c.getString(2)); }
+                catch (Exception e) { classification = new JSONObject(); }
+                if (classification.length() == 0) classification = RuleClassifier.classify(text).toJson();
+                if (!InboxIntentClassifier.decide(text, classification, now).actionable()) ids.put(c.getLong(0));
+            }
+        } catch (Exception ignored) {}
+        return ids;
+    }
+
+    public long getInformationalPendingCaptureCount() {
+        return informationalPendingCaptureIds().length();
+    }
+
+    /** Descarta (no borra) las capturas informativas. Devuelve los IDs para Deshacer. */
+    public JSONArray discardInformationalCaptures() {
+        JSONArray ids = informationalPendingCaptureIds();
+        if (ids.length() == 0) return ids;
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues v = new ContentValues();
+        v.put("status", "discarded");
+        v.put("updated_at", System.currentTimeMillis());
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < ids.length(); i++) {
+                db.update("inbox_captures", v, "id=? AND status IN ('new','reviewing')",
+                        new String[]{String.valueOf(ids.optLong(i))});
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
         return ids;
     }
 

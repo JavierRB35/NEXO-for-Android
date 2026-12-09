@@ -1,6 +1,6 @@
 package com.jruiz.nexo.communications;
 
-import com.jruiz.nexo.core.TemporalParser;
+import com.jruiz.nexo.core.InboxIntentClassifier;
 
 import org.json.JSONObject;
 
@@ -11,26 +11,13 @@ import java.util.regex.Pattern;
 /**
  * Filtros deterministas del Inbox.
  *
- * SMS/notificaciones conservan una sensibilidad alta. Gmail automático usa un
- * criterio contextual más exigente: una fecha u hora aislada no basta para
- * convertir un correo en una captura.
+ * Desde 3.8.0 todas las fuentes pasan por InboxIntentClassifier: una fecha u
+ * hora aislada no basta; hace falta una cita, una petición o un vencimiento
+ * dirigido al usuario.
  */
 public final class NotificationCandidateFilter {
     public static final String GMAIL_FILTER_RULE = "gmail-filter-v7";
     private static final Pattern OTP_PATTERN = Pattern.compile("\\b\\d{4,8}\\b");
-
-    private static final String[] ACTION_TERMS = {
-            "recuerda","recordatorio","acuerdate","quedamos","quedar","cita","consulta","reunion","reunión",
-            "llama","llamar","reserva","reservado","confirmacion","confirmación","vuelo","tren","embarque",
-            "factura","presupuesto","poliza","póliza","vence","vencimiento","caduca","caducidad",
-            "restaurante","ubicacion","ubicación","direccion","dirección","comprar","compra","trae","lleva",
-            "entrega","pedido","recoger","recogida","visita","doctor","medico","médico","hospital","revision",
-            "revisión","itv","seguro","renovar","pagar","pago","cumpleanos","cumpleaños","birthday",
-            "calendario","calendar","invitacion","invitación","invitation","evento","te esperamos",
-            "appointment","meeting","save the date","agenda","programado","programada","programación",
-            "proxima cita","próxima cita","asistencia","convocatoria","sesion","sesión","clase","examen",
-            "analitica","analítica","dentista","vacuna","tratamiento","taller","mantenimiento"
-    };
 
     /**
      * Señales que justifican por sí mismas revisar un correo. Deliberadamente no
@@ -66,88 +53,35 @@ public final class NotificationCandidateFilter {
 
     private NotificationCandidateFilter() {}
 
-    /** Filtro general de alta sensibilidad para SMS y notificaciones. */
+    /**
+     * Filtro para SMS y notificaciones. Hasta 3.7.x bastaba con una fecha, una hora
+     * o palabras como «consulta» para entrar en Inbox, y casi cualquier mensaje
+     * acababa propuesto como evento. Desde 3.8.0 decide {@link InboxIntentClassifier}:
+     * solo entran citas/planes con fecha, peticiones dirigidas al usuario,
+     * vencimientos, recordatorios y medicación.
+     */
     public static boolean shouldCapture(String text, JSONObject classification) {
         String raw = text == null ? "" : text.trim();
         if (!basicSafety(raw)) return false;
-        String n = norm(raw);
-
-        if (classification != null) {
-            long dueAt = classification.optLong("dueAt", 0L);
-            boolean hasTime = classification.optBoolean("hasTime", false);
-            String dueDate = classification.optString("dueDate", "");
-            String recurrence = classification.optString("recurrence", "");
-            String location = classification.optString("locationText", "");
-            boolean reminderRequested = classification.optBoolean("reminderRequested", false);
-            String type = classification.optString("type", "");
-            double confidence = classification.optDouble("confidence", 0.0);
-
-            if (dueAt > 0L || !dueDate.isBlank()) return accept(classification, "Señal temporal detectada", temporalEvidence(classification), "inbox-general-v6");
-            if (hasTime) return accept(classification, "Hora detectada", temporalEvidence(classification), "inbox-general-v6");
-            if (!recurrence.isBlank() && !"none".equals(recurrence)) return accept(classification, "Recurrencia detectada", recurrence, "inbox-general-v6");
-            if (!location.isBlank()) return accept(classification, "Ubicación detectada", location, "inbox-general-v6");
-            if (reminderRequested) return accept(classification, "Petición de recordatorio", evidence(raw, "record"), "inbox-general-v6");
-            if (!type.isBlank() && !"note".equals(type) && confidence >= 0.45) {
-                return accept(classification, "Contenido accionable clasificado", type, "inbox-general-v6");
-            }
-        }
-
-        for (String term : ACTION_TERMS) {
-            if (n.contains(norm(term))) return accept(classification, "Término accionable", evidence(raw, term), "inbox-general-v6");
-        }
-
-        // Fallback temporal compartido con RuleClassifier: ya no existe una regex
-        // independiente capaz de interpretar v3.7.4 como una fecha.
-        TemporalParser.Result temporal = TemporalParser.parse(raw);
-        if (temporal.hasDate) return accept(classification, "Fecha detectada", temporal.dateIso(), "inbox-general-v6");
-        if (temporal.hasTime) return accept(classification, "Hora detectada", temporal.timeIso(), "inbox-general-v6");
-        return false;
+        InboxIntentClassifier.Decision decision = InboxIntentClassifier.apply(raw, classification);
+        if (!decision.actionable()) return false;
+        return accept(classification, decision.reason, evidence(raw, decision.evidence), InboxIntentClassifier.RULE);
     }
 
     /**
-     * Filtro Gmail v7. Una fecha/hora aislada solo describe el correo; no implica
-     * que el usuario tenga que hacer algo. Se exige contexto accionable.
+     * Filtro Gmail. Además de la intención, descarta los correos técnicos (CI,
+     * GitHub…) salvo que contengan una acción inequívoca.
      */
     public static boolean shouldCaptureGmail(String text, JSONObject classification) {
         String raw = text == null ? "" : text.trim();
         if (!basicSafety(raw)) return false;
         String n = norm(raw);
-
         String strongTerm = firstMatching(n, GMAIL_STRONG_TERMS);
-        boolean technical = containsAny(n, TECHNICAL_MAIL_TERMS);
-        String type = classification == null ? "" : classification.optString("type", "");
-        double confidence = classification == null ? 0.0 : classification.optDouble("confidence", 0.0);
-        boolean reminder = classification != null && classification.optBoolean("reminderRequested", false);
-        String recurrence = classification == null ? "" : classification.optString("recurrence", "");
-
-        if (technical && strongTerm.isBlank() &&
-                (type.isBlank() || "note".equals(type) || "document".equals(type))) {
-            return false;
-        }
-
-        if (classification != null) {
-            if ("medication".equals(type)) {
-                return accept(classification, "Contenido médico accionable", evidence(raw, "medic"), GMAIL_FILTER_RULE);
-            }
-            if (reminder) {
-                return accept(classification, "Petición de recordatorio", evidence(raw, "record"), GMAIL_FILTER_RULE);
-            }
-            if (!recurrence.isBlank() && !"none".equals(recurrence) &&
-                    (!strongTerm.isBlank() || !"note".equals(type))) {
-                return accept(classification, "Evento recurrente relevante", recurrence, GMAIL_FILTER_RULE);
-            }
-            if (isActionableType(type) && confidence >= 0.45) {
-                String ev = !strongTerm.isBlank() ? evidence(raw, strongTerm) : type;
-                return accept(classification, "Contenido accionable para el usuario", ev, GMAIL_FILTER_RULE);
-            }
-        }
-
-        if (!strongTerm.isBlank()) {
-            return accept(classification, "Término accionable en Gmail", evidence(raw, strongTerm), GMAIL_FILTER_RULE);
-        }
-
-        // Una fecha/hora real sin contexto accionable no es suficiente en Gmail.
-        return false;
+        if (containsAny(n, TECHNICAL_MAIL_TERMS) && strongTerm.isBlank()) return false;
+        InboxIntentClassifier.Decision decision = InboxIntentClassifier.apply(raw, classification);
+        if (!decision.actionable()) return false;
+        String ev = !strongTerm.isBlank() ? strongTerm : decision.evidence;
+        return accept(classification, decision.reason, evidence(raw, ev), GMAIL_FILTER_RULE + " · " + InboxIntentClassifier.RULE);
     }
 
     private static boolean basicSafety(String raw) {

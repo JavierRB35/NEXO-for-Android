@@ -7,7 +7,7 @@ js=(root/'app/src/main/assets/app.js').read_text(encoding='utf-8')
 java=(root/'app/src/main/java/com/jruiz/nexo/MainActivity.java').read_text(encoding='utf-8')
 
 # El splash existe desde el HTML inicial y tapa la app hasta terminar/timeout.
-assert '<body class="startup-loading">' in html
+assert '<body class="startup-loading" data-nexo-screen="today">' in html
 assert 'id="startupSplash"' in html
 assert html.index('id="startupSplash"') < html.index('id="app"')
 assert 'src="nexo-toolbar-logo.png"' in html

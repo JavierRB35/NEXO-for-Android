@@ -1,4 +1,4 @@
 {
-  "versionName": "3.7.98",
-  "notes": "La agenda diaria muestra más horas en pantalla: las franjas son un 16 % más compactas. Se conservan las 24 horas, los horarios reales de las citas, el arrastre y el ajuste de duración. Sin cambios en tus datos ni avisos. Actualización opcional."
+  "versionName": "3.8.0",
+  "notes": "Inicio reúne tu día: lo siguiente, solapes, tareas vencidas y tomas con un toque. Las tareas vencidas ya no se cierran solas. El calendario recupera Semana (planificador por días) y Agenda. Inbox deja fuera promociones, envíos y chats: solo propone citas, tareas y vencimientos reales. Sin cambios en tus datos. Opcional."
 }

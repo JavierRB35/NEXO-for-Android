@@ -23,11 +23,11 @@ assert '/attachments/' in gmail
 assert 'gmail-error:' in gmail
 assert 'findRecentEquivalentInboxCapture' in gmail
 
-assert 'classification.optLong("dueAt", 0L)' in filter_java
+assert 'InboxIntentClassifier.apply(raw, classification)' in filter_java
 assert 'candidateReason' in filter_java and 'candidateEvidence' in filter_java and 'filterRevision' in filter_java
 assert 'shouldCaptureGmail' in filter_java
 assert 'DATE_PATTERN' not in filter_java
-assert 'TemporalParser.parse(raw)' in filter_java
+assert 'c.optLong("dueAt", 0L)' in read('app/src/main/java/com/jruiz/nexo/core/InboxIntentClassifier.java')
 
 for job in (sms_job,cal_job):
     assert 'scheduleContentWatcher(this);' in job
