@@ -53,3 +53,8 @@
 /* El contenedor heredado era una pista horizontal con borde; el planificador no lo necesita. */
 .calendar-week-view{overflow:visible;background:transparent;border:0;border-radius:0}
 .nx-week-item__time.is-overdue{color:var(--nx-danger)}
+
+/* Alta rápida de calendario: inicio y fin en la misma fila, sin desplazar. */
+.calendar-quick-times{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.calendar-quick-times label{min-width:0}
+.calendar-quick-times input{width:100%;min-width:0}

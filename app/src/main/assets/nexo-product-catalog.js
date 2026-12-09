@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.7.98",
-  "releaseNotes": "La agenda diaria muestra más horas en pantalla: las franjas son un 16 % más compactas. Se conservan las 24 horas, los horarios reales de las citas, el arrastre y el ajuste de duración. Sin cambios en tus datos ni avisos. Actualización opcional.",
+  "versionName": "3.8.0",
+  "releaseNotes": "Inicio reúne tu día: lo que está en curso o lo siguiente, avisos de solapes y tareas vencidas y tomas que se resuelven con un toque. Las tareas vencidas ya no se marcan solas como hechas. El calendario recupera Semana, ahora un planificador por días, y Agenda. Herramientas, más ordenada. Sin cambios en tus datos. Opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [
