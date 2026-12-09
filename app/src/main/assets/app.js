@@ -4998,14 +4998,19 @@ function openCalendarQuickCreate(date=state.calendarSelected||isoDateLocal(new D
   const iso=/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))?date:isoDateLocal(new Date());
   const hhmm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
   const prefilled=Number.isInteger(startMinute)&&startMinute>=0&&startMinute<1440;
-  const hour=prefilled?hhmm(startMinute):'09:00';
-  const last=prefilled&&Number.isInteger(endMinute)?hhmm(endMinute):'10:00';
+  // Hoy propone la siguiente hora en punto (nunca una hora ya pasada); otros días, las 09:00.
+  const nowDate=new Date(),nextHour=Math.min(23,nowDate.getHours()+1)*60;
+  const defaultStart=iso===isoDateLocal(nowDate)&&nextHour>9*60?nextHour:9*60;
+  const hour=prefilled?hhmm(startMinute):hhmm(defaultStart);
+  const last=prefilled&&Number.isInteger(endMinute)?hhmm(endMinute):hhmm(Math.min(defaultStart+60,23*60+59));
   openModal('Añadir al calendario','<div class="calendar-quick-create">'+
     '<div class="calendar-quick-choice"><button type="button" data-quick-type="event" class="active">Evento</button><button type="button" data-quick-type="task">Tarea</button></div>'+
     '<label>Título<input id="calendarQuickTitle" type="text" maxlength="180" placeholder="¿Qué necesitas planificar?" autocomplete="off"></label>'+
     '<label>Fecha<input id="calendarQuickDate" type="date" value="'+escAttr(iso)+'"></label>'+
-    '<label id="calendarQuickTimed"><span>Hora de inicio</span><input id="calendarQuickStart" type="time" value="'+hour+'"></label>'+
-    '<label id="calendarQuickEndLabel"><span>Hora de fin</span><input id="calendarQuickEnd" type="time" value="'+last+'"></label>'+
+    '<div class="calendar-quick-times">'+
+    '<label id="calendarQuickTimed"><span>Inicio</span><input id="calendarQuickStart" type="time" value="'+hour+'"></label>'+
+    '<label id="calendarQuickEndLabel"><span>Fin</span><input id="calendarQuickEnd" type="time" value="'+last+'"></label>'+
+    '</div>'+
     '<label class="calendar-quick-check"><input id="calendarQuickNoTime" type="checkbox"><span>Sin hora / todo el día</span></label>'+
     '<div class="calendar-quick-buttons"><button type="button" id="calendarQuickAdvanced" class="secondary-button">Más opciones</button><button type="button" id="calendarQuickSave" class="primary-button">Guardar</button></div>'+
     '</div>');
