@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.8.0",
-  "releaseNotes": "Inicio reúne tu día: lo siguiente, solapes, tareas vencidas y tomas con un toque. Las tareas vencidas ya no se cierran solas. El calendario recupera Semana (planificador por días) y Agenda. Inbox deja fuera promociones, envíos y chats: solo propone citas, tareas y vencimientos reales. Sin cambios en tus datos. Opcional.",
+  "versionName": "3.8.1",
+  "releaseNotes": "Medicación: nueva casilla «No se puede omitir» en cada tratamiento. Si la marcas, «Omitir» desaparece de la app, del aviso y de la voz, y la toma solo puede marcarse como tomada. Tus tratamientos actuales no cambian. Opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [

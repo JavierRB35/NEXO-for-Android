@@ -1,3 +1,10 @@
+## Nexo 3.8.1 — Medicación que no se puede omitir
+
+- **Medicación**: casilla *No se puede omitir* en el formulario de cada tratamiento. Activada, desaparece *Omitir* en las tomas de hoy, en la notificación y en la voz («he omitido…» responde que esa medicación no se puede omitir); la tarjeta muestra *No omitible*.
+- La regla se impone en la base de datos: una omisión de esa medicación se rechaza venga de donde venga, también desde una notificación publicada antes del cambio.
+- Migración aditiva a esquema 35 (`medications.skip_allowed`, por defecto 1): todos los tratamientos existentes siguen pudiendo omitirse. Las copias anteriores se restauran y migran.
+- Prueba permanente `test-medication-no-skip.py`. Actualización opcional, versionCode 193.
+
 ## Nexo 3.8.0 — Inicio como centro del día, semana planificable, Inbox fiable y Connect retirado
 
 - **Inicio**: fecha y resumen del día; foco con lo que está en curso (con progreso) o lo siguiente, ruta y aviso de solapes; bloque *Requiere atención* con tareas vencidas y tomas de medicación resolubles con un toque y *Deshacer*; agenda de hoy cronológica con la marca de *ahora*; próximos días agrupados; tareas sin fecha. La frase del día pasa al final.

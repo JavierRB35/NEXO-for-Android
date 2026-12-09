@@ -82,7 +82,7 @@ public class MedicationAlarmReceiver extends BroadcastReceiver {
         b.setSmallIcon(R.drawable.ic_notification_nexo).setContentTitle("Nexo · Medicación").setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(false).setOngoing(false).setContentIntent(content)
                 .addAction(new Notification.Action.Builder(0,"✓ TOMADO",taken).build());
         b.addAction(new Notification.Action.Builder(0,"POSPONER 10 MIN",snooze).build());
-        b.addAction(new Notification.Action.Builder(0,"OMITIR",skip).build());
+        if(med.optBoolean("skipAllowed",true))b.addAction(new Notification.Action.Builder(0,"OMITIR",skip).build());
         try { nm.notify(notificationId(medId,scheduledAt),b.build()); } catch (Exception ignored) { }
     }
 
