@@ -48,20 +48,18 @@ home_start = html.index('data-screen="today"')
 home_start = html.rfind('<section', 0, home_start + 1)
 home_end = html.index('<section class="screen" data-screen="tools"', home_start)
 home = html[home_start:home_end]
+# 3.8.0: Inicio es el centro del día (home-today.js). Sin buscador propio ni
+# tarjetas-contador: el contenido lo pinta NexoHome en #nxHomeToday.
 for required in [
-    'id="homeSearchInput"',
-    'id="homeTodayCard"',
-    'id="homeTomorrowCard"',
-    'id="homeWeekCard"',
-    'id="homeCalendarCard"',
-    '<small>Agenda</small>',
-    'id="homeUpcomingList"',
+    'id="nxHomeToday"',
+    'id="homeDailyQuoteText"',
 ]:
     assert required in home, f"Falta en Inicio: {required}"
+for removed in ['id="homeSearchInput"','id="homeTodayCard"','id="homeTomorrowCard"','id="homeWeekCard"']:
+    assert removed not in home, f"Inicio 3.8 no debe recuperar: {removed}"
 assert 'Accesos directos' not in home
 assert 'home-section--quick-access' not in home
 assert 'module-grid--family-info' not in home
-assert home.index('id="homeNowTitle"') < home.index('id="homeUpcomingTitle"')
 assert 'id="homeInboxPulseCard"' not in home
 assert '<strong id="homeCalendarMonth">Completa</strong>' not in home
 
@@ -72,7 +70,8 @@ assert 'data-panel="appointments"' not in home
 tools_start = html.index('<section class="screen" data-screen="tools"')
 tools_end = html.index('<section class="screen" data-screen="save"', tools_start)
 tools = html[tools_start:tools_end]
-for panel in ["notes","recordings","lists","documents","journal","quotes","medications","places","parking"]:
+# 3.8.0: Notas vive en la barra inferior; Tareas y agenda entra en Herramientas.
+for panel in ["appointments","recordings","lists","documents","journal","quotes","medications","places","parking"]:
     assert f'data-panel="{panel}"' in tools, f"Falta herramienta: {panel}"
 
 # Historial y Copia de seguridad se gestionan exclusivamente desde la rueda de Ajustes.
@@ -97,7 +96,8 @@ for dest, label in [("today","Inicio"),("calendar","Calendario"),("notes","Notas
     assert f'data-nav="{dest}"' in nav and f'>{label}</small>' in nav
 nav_positions = [nav.index(f'data-nav="{dest}"') for dest in ["today","calendar","notes","search","inbox","tools"]]
 assert nav_positions == sorted(nav_positions), "El orden inferior debe ser Inicio, Calendario, Notas, Buscar, Inbox, Herramientas"
-assert 'id="globalSearchBtn"' in html and 'id="homeSearchInput"' in html, "La búsqueda se conserva fuera de la barra"
+# 3.8.0: una única búsqueda, la pestaña Buscar.
+assert 'id="globalSearchBtn"' not in html and 'id="homeSearchInput"' not in html, "La búsqueda vive solo en la pestaña Buscar"
 assert "if(b.dataset.nav==='notes')openPanel('notes',{root:true})" in app_js
 assert "else if(b.dataset.nav==='inbox')openPanel('inbox',{root:true})" in app_js
 assert "route.panel==='notes'?'notes':route.panel==='inbox'?'inbox'" in app_js
