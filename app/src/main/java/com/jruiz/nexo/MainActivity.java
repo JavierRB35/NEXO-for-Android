@@ -2613,6 +2613,20 @@ public class MainActivity extends Activity {
             } catch(Exception ignored) {}
             return ids.toString();
         }
+        @JavascriptInterface public long getInformationalPendingCaptureCount() {
+            return db.getInformationalPendingCaptureCount();
+        }
+        @JavascriptInterface public String discardInformationalCaptures() {
+            JSONArray ids=db.discardInformationalCaptures();
+            try {
+                android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+                if(nm!=null) for(int i=0;i<ids.length();i++) {
+                    long id=ids.optLong(i,0L);
+                    if(id>0) nm.cancel(com.jruiz.nexo.communications.InboxNotificationReceiver.notificationId(id));
+                }
+            } catch(Exception ignored) {}
+            return ids.toString();
+        }
         @JavascriptInterface public int restoreInboxCaptures(String json) {
             try { return db.restoreInboxCaptures(new JSONArray(json)); }
             catch(Exception e) { return 0; }

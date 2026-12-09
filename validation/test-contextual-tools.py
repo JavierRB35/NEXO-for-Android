@@ -44,10 +44,11 @@ assert 'data-document-open=' in app
 assert 'data-document-download=' in app
 
 # Clasificación acordada.
-order = ["Para no olvidar", "Ideas y escritos", "Mi salud", "Mis lugares", "Datos y seguridad"]
+order = ["Organizar", "Guardar y recordar", "Ocio", "Lugares y vehículos", "Datos y seguridad"]
 positions = [html.index(x) for x in order]
 assert positions == sorted(positions)
-for panel in ("notes","recordings","lists","documents","journal","quotes","medications","places","parking","history","backup"):
+assert 'data-nav="notes"' in html
+for panel in ("recordings","lists","documents","journal","quotes","medications","places","parking","history","backup"):
     assert f'data-panel="{panel}"' in html
 
 # Historial e Inbox son contextos de consulta: sin flotantes.

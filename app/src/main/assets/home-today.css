@@ -1,0 +1,129 @@
+/* ==========================================================================
+   Nexo · Inicio como centro del día (3.8)
+   Solo tokens --nx-*: Vivo, Mediterráneo y Noche heredan el diseño.
+   Jerarquía: fecha y resumen → foco → atención → agenda → próximos días.
+   ========================================================================== */
+
+/* En Inicio la fecha ya protagoniza la pantalla: la cabecera no la repite. */
+body[data-nexo-screen="today"] .header-today-date{display:none}
+
+#nxHomeToday{display:grid;gap:22px;padding:4px 0 8px}
+
+/* Cabecera del día */
+.nx-hero{display:grid;gap:2px;padding:2px 2px 0}
+.nx-hero__date{margin:0;font-size:1.625rem;line-height:1.15;font-weight:750;letter-spacing:-.025em;color:var(--nx-text)}
+.nx-hero__summary{margin:0;font-size:.9375rem;color:var(--nx-text-2);font-variant-numeric:tabular-nums}
+
+/* Foco: lo que está en curso o lo siguiente */
+.nx-focus{position:relative;display:grid;gap:10px;padding:16px 16px 14px 20px;border-radius:var(--nx-radius-l);
+  background:var(--nx-surface);border:1px solid var(--nx-line);box-shadow:var(--nx-shadow);overflow:hidden}
+.nx-focus::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--nx-cat,var(--nx-primary))}
+.nx-focus__main{all:unset;display:grid;gap:6px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nx-focus__main:focus-visible{outline:2px solid var(--nx-primary);outline-offset:4px;border-radius:8px}
+.nx-focus__eyebrow{display:flex;align-items:center;gap:7px;font-size:.75rem;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--nx-primary)}
+.nx-focus__title{font-size:1.3125rem;line-height:1.25;font-weight:700;letter-spacing:-.015em;color:var(--nx-text);overflow-wrap:anywhere}
+.nx-focus__meta{display:flex;align-items:center;gap:7px;font-size:.9375rem;color:var(--nx-text-2);min-width:0}
+.nx-focus__meta .ui-icon{width:16px;height:16px;flex:none;color:var(--nx-text-3)}
+.nx-focus__place{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.nx-focus__place .ui-icon{vertical-align:-3px;margin-right:7px}
+.nx-focus__progress{display:block;height:4px;border-radius:4px;background:var(--nx-surface-2);overflow:hidden;margin-top:4px}
+.nx-focus__progress span{display:block;height:100%;border-radius:4px;background:var(--nx-cat,var(--nx-primary))}
+.nx-focus__conflict{display:flex;align-items:center;gap:7px;margin:0;padding:8px 10px;border-radius:10px;
+  background:var(--nx-warn-soft);color:var(--nx-warn);font-size:.875rem;font-weight:600}
+.nx-focus__conflict .ui-icon{width:16px;height:16px;flex:none}
+.nx-focus__actions{display:flex;flex-wrap:wrap;gap:8px}
+.nx-focus--calm{padding-left:16px}
+.nx-focus--calm::before{display:none}
+.nx-focus--calm .nx-focus__eyebrow{color:var(--nx-success)}
+.nx-live-dot{width:8px;height:8px;border-radius:50%;background:var(--nx-danger);box-shadow:0 0 0 0 var(--nx-danger);animation:nxPulse 2s infinite}
+@keyframes nxPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--nx-danger) 55%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+/* Botones compactos */
+.nx-chip-button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;
+  border:1px solid var(--nx-line-strong);background:var(--nx-surface);color:var(--nx-text);font-size:.875rem;font-weight:650}
+.nx-chip-button .ui-icon{width:16px;height:16px}
+.nx-chip-button:active,.nx-pill-button:active,.nx-link-button:active{opacity:.7}
+.nx-pill-button{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 12px;border:0;border-radius:999px;
+  background:var(--nx-success-soft);color:var(--nx-success);font-size:.8125rem;font-weight:750;flex:none}
+.nx-pill-button .ui-icon{width:15px;height:15px}
+.nx-link-button{display:inline-flex;align-items:center;gap:2px;min-height:40px;padding:0 4px;border:0;background:none;
+  color:var(--nx-primary);font-size:.875rem;font-weight:650}
+.nx-link-button .ui-icon{width:16px;height:16px}
+
+/* Bloques */
+.nx-block{display:grid;gap:8px}
+.nx-block__head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:32px;padding:0 2px}
+.nx-block__head h2{margin:0;font-size:.8125rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;color:var(--nx-text-2)}
+.nx-count{min-width:22px;height:22px;padding:0 7px;border-radius:999px;display:inline-grid;place-items:center;
+  background:var(--nx-surface-2);color:var(--nx-text-2);font-size:.75rem;font-weight:750;font-variant-numeric:tabular-nums}
+.nx-block--attention .nx-count{background:var(--nx-danger-soft);color:var(--nx-danger)}
+.nx-card{display:grid;border-radius:var(--nx-radius-m);background:var(--nx-surface);border:1px solid var(--nx-line);overflow:hidden}
+.nx-empty{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px 6px 16px;color:var(--nx-text-2);font-size:.9375rem}
+.nx-footnote{margin:0;padding:0 4px;font-size:.8125rem;color:var(--nx-text-3)}
+
+/* Filas */
+.nx-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;border-top:1px solid var(--nx-line);
+  transition:opacity .2s ease,transform .2s ease}
+.nx-card>.nx-row:first-child,.nx-day-group:first-child,.nx-card>.nx-now:first-child+.nx-row{border-top:0}
+.nx-row__body{display:grid;gap:1px;flex:1;min-width:0;text-align:left}
+.nx-row__body strong{font-size:.9688rem;font-weight:650;color:var(--nx-text);line-height:1.3;overflow-wrap:anywhere}
+.nx-row__body small{display:block;font-size:.8125rem;color:var(--nx-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-row__body small .ui-icon{width:13px;height:13px;vertical-align:-2px;margin-right:4px;color:var(--nx-text-3)}
+.nx-row__link{all:unset;display:grid;gap:1px;flex:1;min-width:0;cursor:pointer;-webkit-tap-highlight-color:transparent;padding:4px 0}
+.nx-row__link:focus-visible{outline:2px solid var(--nx-primary);outline-offset:2px;border-radius:6px}
+.nx-row__soft{font-weight:500;color:var(--nx-text-2)}
+.nx-row__aside{flex:none;font-size:.8125rem;font-weight:650;color:var(--nx-text-2);font-variant-numeric:tabular-nums}
+.nx-row__icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.nx-row__icon .ui-icon{width:18px;height:18px}
+.nx-row__icon--med{background:var(--nx-card-violet,var(--nx-surface-2));color:var(--nx-accent-five)}
+.nx-text-danger{color:var(--nx-danger)!important;font-weight:600}
+.nx-row--leaving{opacity:0;transform:translateX(24px)}
+
+/* Casilla de tarea: objetivo táctil de 44 px, círculo visual de 22 px */
+.nx-check{position:relative;width:44px;height:44px;margin:-6px -6px -6px -10px;border:0;background:none;flex:none;border-radius:50%}
+.nx-check::before{content:"";position:absolute;inset:11px;border-radius:50%;border:2px solid var(--nx-line-strong);background:var(--nx-surface);transition:background .15s,border-color .15s}
+.nx-check:active::before{border-color:var(--nx-success);background:var(--nx-success-soft)}
+.nx-check.is-done::before{border-color:var(--nx-success);background:var(--nx-success)}
+.nx-check.is-done::after{content:"";position:absolute;left:17px;top:15px;width:6px;height:11px;border:solid var(--nx-on-primary);border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+/* Agenda del día */
+.nx-row--agenda{gap:10px;padding-left:12px}
+.nx-time{display:grid;justify-items:end;width:46px;flex:none;font-variant-numeric:tabular-nums;line-height:1.2}
+.nx-time strong{font-size:.875rem;font-weight:700;color:var(--nx-text)}
+.nx-time small{font-size:.75rem;color:var(--nx-text-3)}
+.nx-time--allday strong{font-size:.75rem;color:var(--nx-text-2)}
+.nx-bar{width:4px;align-self:stretch;margin:2px 4px 2px 0;border-radius:4px;background:var(--nx-cat,var(--nx-primary));flex:none}
+.nx-row--agenda .nx-check{margin:-6px -6px -6px -12px}
+.nx-row--agenda.is-past .nx-row__body strong,.nx-row--agenda.is-past .nx-time strong{color:var(--nx-text-3)}
+.nx-row--agenda.is-past .nx-bar{opacity:.35}
+.nx-row--agenda.is-done .nx-row__body strong{color:var(--nx-text-3);text-decoration:line-through;text-decoration-thickness:1px}
+.nx-row--agenda.is-live{background:color-mix(in srgb,var(--nx-cat,var(--nx-primary)) 7%,var(--nx-surface))}
+.nx-flag{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--nx-warn-soft);color:var(--nx-warn);flex:none}
+.nx-flag .ui-icon{width:15px;height:15px}
+.nx-now{position:relative;height:0;border-top:2px solid var(--tgv-now-color,var(--nx-danger));margin:0 0 0 64px}
+.nx-now span{position:absolute;left:-58px;top:-11px;padding:1px 6px;border-radius:6px;background:var(--tgv-now-color,var(--nx-danger));
+  color:var(--tgv-now-ink,#fff);font-size:.6875rem;font-weight:750;font-variant-numeric:tabular-nums}
+.nx-now+.nx-row{border-top:0}
+
+/* Próximos días */
+.nx-day-group{display:grid;border-top:1px solid var(--nx-line);padding:6px 0 4px}
+.nx-day-label{padding:6px 16px 2px;font-size:.75rem;font-weight:750;letter-spacing:.04em;color:var(--nx-text-3);text-transform:uppercase}
+.nx-row--compact{display:flex;min-height:44px;border-top:0;padding:4px 16px;gap:12px}
+.nx-dot{width:8px;height:8px;border-radius:50%;background:var(--nx-cat,var(--nx-primary));flex:none}
+.nx-row--compact .nx-row__body strong{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+
+/* Frase del día: complemento discreto al final */
+.home-quote-guide--quiet{margin-top:6px;padding:14px 16px!important;border-radius:var(--nx-radius-m)!important;box-shadow:none!important;
+  background:transparent!important;border:1px dashed var(--nx-line-strong)!important}
+.home-quote-guide--quiet .home-quote-head h2{font-size:.8125rem!important;letter-spacing:.07em;text-transform:uppercase;color:var(--nx-text-3)!important}
+.home-quote-guide--quiet .home-daily-quote p{font-size:.9375rem!important;color:var(--nx-text-2)!important}
+
+@media (prefers-reduced-motion:reduce){
+  .nx-live-dot{animation:none}
+  .nx-row{transition:none}
+}
+@media (max-width:360px){
+  .nx-hero__date{font-size:1.4rem}
+  .nx-focus__title{font-size:1.15rem}
+  .nx-time{width:40px}
+}

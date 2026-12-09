@@ -43,10 +43,11 @@ assert "if(panel==='parking'){voiceVisible=false;}" in app
 assert "if(panel==='recordings'){voiceVisible=!modalOpen&&!recordingActive;addVisible=false;}" in app
 
 # Navegación y clasificación de Herramientas.
-order = ["Para no olvidar", "Ideas y escritos", "Mi salud", "Mis lugares", "Datos y seguridad"]
+order = ["Organizar", "Guardar y recordar", "Ocio", "Lugares y vehículos", "Datos y seguridad"]
 positions = [html.index(x) for x in order]
 assert positions == sorted(positions)
-for panel in ("notes","recordings","lists","documents","journal","quotes","medications","places","parking","history","backup"):
+assert 'data-nav="notes"' in html
+for panel in ("recordings","lists","documents","journal","quotes","medications","places","parking","history","backup"):
     assert f'data-panel="{panel}"' in html
 
 # Jerarquía visual verde acordada.

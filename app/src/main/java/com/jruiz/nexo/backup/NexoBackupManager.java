@@ -148,9 +148,17 @@ public final class NexoBackupManager {
             File incomingDb = new File(extracted, DB_ENTRY);
             if (!incomingDb.exists()) throw new IOException("La copia no contiene la base de datos");
             verifySqlite(incomingDb);
-            // Fail-closed para archivos antiguos: no eliminar datos de chat al restaurar.
-            if(manifest.optBoolean("chatIncluded") || new File(extracted,"connect/chat.enc").isFile())
-                throw new IOException("Esta copia incluye conversaciones de Nexo Connect. Restaúrala con Nexo 3.7.90 para conservarlas.");
+            // Copias anteriores a 3.7.91 pueden incluir el historial cifrado de Nexo Connect,
+            // función retirada. Se restauran todos los datos de Nexo y el historial se archiva
+            // intacto (sin descifrar ni borrar) en una carpeta privada, para no perderlo nunca.
+            File legacyChat = new File(extracted, "connect/chat.enc");
+            boolean legacyChatArchived = false;
+            if (legacyChat.isFile()) {
+                File archiveDir = new File(context.getFilesDir(), "legacy_connect_archive");
+                if (!archiveDir.exists() && !archiveDir.mkdirs()) throw new IOException("No se pudo conservar el historial antiguo de la copia");
+                copyFile(legacyChat, new File(archiveDir, "chat_" + manifest.optLong("createdAt", System.currentTimeMillis()) + ".enc"));
+                legacyChatArchived = true;
+            }
 
             // Red de seguridad local: si la restauración falla o el usuario se equivoca, conservamos
             // automáticamente el estado inmediatamente anterior. Se mantiene solo la última.
@@ -234,6 +242,7 @@ public final class NexoBackupManager {
             result.put("createdAt", manifest.optLong("createdAt", 0));
             result.put("stats", manifest.optJSONObject("stats") == null ? new JSONObject() : manifest.optJSONObject("stats"));
             result.put("safetyBackup", safety.getAbsolutePath());
+            result.put("legacyChatArchived", legacyChatArchived);
             return result;
         } catch (Exception restoreError) {
             throw restoreError;

@@ -28,6 +28,9 @@ python validation/test-library-categories.py
 python validation/test-books-compact.py
 python validation/test-books-full.py
 python3 validation/test-auto-backup.py
+python3 validation/test-connect-removed.py
+python3 validation/test-home-today-data.py
+node --check app/src/main/assets/home-today.js
 python3 validation/test-backup-responsive.py
 python validation/test-places-library.py
 python validation/test-weather-header.py
@@ -78,6 +81,7 @@ python validation/test-input-hub-reliability.py
 python validation/test-gmail-filter-v7.py
 python validation/test-recurrence-edit-integrity.py
 sh validation/test-gmail-filter-v7.sh
+sh validation/test-inbox-intent.sh
 python validation/test-data-integrity-3_7_2.py
 python validation/test-nexo-familia-migration.py
 python validation/test-nexo-familia-cloud-sync.py

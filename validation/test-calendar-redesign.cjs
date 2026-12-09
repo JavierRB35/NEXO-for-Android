@@ -50,7 +50,8 @@ assert.equal(state.calendarItems.length,2,'solo elementos fechados');
 assert.equal(element('calendarDayRegion').innerHTML,'day rendered');
 views.setView('week');
 assert.equal(element('calendarWeekView').hidden,false);
-assert.match(element('calendarWeekView').innerHTML,/calendar-week-track/);
+assert.match(element('calendarWeekView').innerHTML,/nx-week-day/,'Semana 3.8: planificador por días');
+assert.equal((element('calendarWeekView').innerHTML.match(/class="nx-week-day[ "]/g)||[]).length,7,'Siete días en la semana');
 assert.match(element('calendarWeekView').innerHTML,/Preparar informe/);
 assert.match(element('calendarWeekView').innerHTML,/Reunión/);
 views.setView('agenda');
@@ -69,7 +70,7 @@ assert.match(app,/appointmentCapture:type==='event'/,'el editor rápido conserva
 assert.match(app,/state\.calendarQuickOpen=true/,'protección de borrador iniciada');
 assert.ok(html.includes('id="homeDailyQuoteText"'));
 assert.ok(!html.slice(html.indexOf('id="calendarMonthRegion"'),html.indexOf('data-screen="more"')).includes('calendarDailyQuoteText'));
-assert.match(css,/calendar-week-track/);
+assert.match(fs.readFileSync(root+'/app/src/main/assets/nexo-shell.css','utf8'),/\.nx-week-day__head/);
 console.log('OK Nexo 3.7.97: 4 vistas, persistencia, tareas fechadas, frases en Inicio y creación sin conversión');
 
 
@@ -136,7 +137,8 @@ console.log('OK: selección Evento/Tarea, guardado nativo simulado y recuperaci�
 
 
 /* Regresión de navegación mensual → detalle diario → vuelta al mes. */
-assert.ok(!html.includes('id="calendarViewSelect"'),'El selector de vistas no debe estar visible en la UI');
+assert.ok(!html.includes('id="calendarViewSelect"'),'Sin el <select> de vistas retirado en 3.7.95');
+assert.ok(html.includes('id="calendarViewSwitch"')&&html.includes('data-calendar-view="week"')&&html.includes('data-calendar-view="agenda"'),'Semana y Agenda accesibles con selector segmentado');
 assert.ok(html.includes('id="calendarBackToMonth"'),'La vista diaria necesita regreso explícito');
 const monthRenderer=app.slice(app.indexOf('function renderCalendar(direction=0){'),app.indexOf('function renderCalendarDay(){'));
 assert.ok(monthRenderer.includes('calendarMarkerItems(list)'), 'El mes conserva los símbolos de categoría');
@@ -173,5 +175,5 @@ assert.equal(navHost._tgvFocusMinute,null,'Seleccionar fecha vacía no arrastra 
 assert.equal(openedDays,2);
 assert.match(app.slice(app.indexOf('function navigateBack(){'),app.indexOf('function updateCaptureContext(){')),/if\(returnCalendarToMonth\(\)\)return true;/,
   'Android Atrás regresa al mes antes de salir de Calendario');
-assert.match(script,/back\.hidden=view==='month'/,'Flecha de regreso solo visible en detalle');
+assert.match(script,/back\.hidden=view!=='day'/,'Flecha de regreso solo en el día: Semana y Agenda usan el selector');
 console.log('OK: mes → evento a su hora, mes → fecha vacía y Atrás → mes, sin selector');
