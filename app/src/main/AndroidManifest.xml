@@ -182,6 +182,7 @@
         <receiver android:name=".reminders.AlarmReceiver" android:exported="false" />
         <receiver android:name=".medications.MedicationAlarmReceiver" android:exported="false" />
         <receiver android:name=".medications.MedicationActionReceiver" android:exported="false" />
+        <receiver android:name=".reminders.MorningSummaryReceiver" android:exported="false" />
         <receiver android:name=".reminders.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -25,7 +25,6 @@ import android.content.ClipboardManager;
 import android.content.ClipData;
 
 import com.jruiz.nexo.core.NexoService;
-import com.jruiz.nexo.ai.NexoAiCapture;
 import com.jruiz.nexo.core.PlaceEntry;
 import com.jruiz.nexo.calendar.CalendarExporter;
 import com.jruiz.nexo.calendar.CalendarImporter;
@@ -144,9 +143,29 @@ public class MainActivity extends Activity {
     private NexoUpdateManager updateManager;
     private boolean updatesStartupReady;
 
+    /**
+     * 3.8.1: la captura con IA externa (Gemini/Groq) se retiró. Se borran del
+     * dispositivo las claves cifradas y sus ajustes; nada de ello estaba en copias.
+     */
+    private void purgeRetiredExternalAi() {
+        try {
+            getSharedPreferences("nexo_ai_credentials", MODE_PRIVATE).edit().clear().apply();
+            deleteSharedPreferences("nexo_ai_credentials");
+        } catch (Exception ignored) {}
+        try {
+            java.security.KeyStore store = java.security.KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            for (String alias : new String[]{"nexo_ai_gemini_aes_v1", "nexo_ai_groq_aes_v1"}) {
+                if (store.containsAlias(alias)) store.deleteEntry(alias);
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         db = new DatabaseHelper(getApplicationContext());
+        purgeRetiredExternalAi();
+        com.jruiz.nexo.reminders.MorningSummary.schedule(this);
         service = new NexoService(this, db);
         familiaCloudSync = new NexoFamiliaCloudSync(getApplicationContext(), db);
         headerWeather = new HeaderWeather(this,
@@ -2080,42 +2099,23 @@ public class MainActivity extends Activity {
 
     public final class Bridge {
         @JavascriptInterface public String classify(String text) { return service.classify(text).toString(); }
-        @JavascriptInterface public String getNexoAiSettings() {
-            return new NexoAiCapture(MainActivity.this).settings().toString();
+        // 3.8.1 · Resumen matinal y avisos por defecto según la categoría.
+        @JavascriptInterface public boolean getMorningSummaryEnabled() {
+            return com.jruiz.nexo.reminders.MorningSummary.isEnabled(MainActivity.this);
         }
-        @JavascriptInterface public String saveNexoAiKey(String provider,String value) {
+        @JavascriptInterface public void setMorningSummaryEnabled(boolean enabled) {
+            com.jruiz.nexo.reminders.MorningSummary.setEnabled(MainActivity.this, enabled);
+        }
+        @JavascriptInterface public String getCategoryAlertDefaults() {
+            return getSharedPreferences("nexo_settings", MODE_PRIVATE).getString("category_alert_defaults", "");
+        }
+        @JavascriptInterface public boolean setCategoryAlertDefaults(String json) {
             try {
-                new NexoAiCapture(MainActivity.this).saveKey(provider,value);
-                return "{\"ok\":true}";
-            } catch(Exception ignored) { return "{\"ok\":false,\"error\":\"No se pudo proteger la clave. Revisa el formato.\"}"; }
-        }
-        @JavascriptInterface public String setNexoAiFallback(boolean enabled) {
-            try {
-                new NexoAiCapture(MainActivity.this).setBackupEnabled(enabled);
-                return "{\"ok\":true}";
-            } catch(Exception ignored) { return "{\"ok\":false,\"error\":\"Introduce primero tu clave Groq.\"}"; }
-        }
-        @JavascriptInterface public String setNexoAiAutomatic(boolean enabled) {
-            try {
-                new NexoAiCapture(MainActivity.this).setAutomaticEnabled(enabled);
-                return "{\"ok\":true}";
-            } catch(Exception ignored) {
-                return "{\"ok\":false,\"error\":\"Configura primero una clave Gemini o Groq.\"}";
-            }
-        }
-        @JavascriptInterface public void analyzeNexoCapture(String text,int requestId) {
-            // Una consulta explícitamente autorizada; el identificador evita aplicar respuestas caducadas.
-            new Thread(()->{
-                JSONObject response;
-                try { response=new NexoAiCapture(MainActivity.this).analyze(text); }
-                catch(Exception ignored) {
-                    response=new JSONObject();
-                    try {response.put("ok",false).put("error","Sin IA disponible. Se usará el algoritmo local de Nexo.");}
-                    catch(Exception impossible){}
-                }
-                try {response.put("requestId",requestId);} catch(Exception ignored){}
-                jsCallbackJson("onNexoAiCapture",response);
-            },"nexo-ai-capture").start();
+                String value = json == null ? "" : json.trim();
+                if (!value.isEmpty()) new JSONObject(value);
+                getSharedPreferences("nexo_settings", MODE_PRIVATE).edit().putString("category_alert_defaults", value).apply();
+                return true;
+            } catch (Exception e) { return false; }
         }
         @JavascriptInterface public void requestHolidayCalendar(int year) { MainActivity.this.requestHolidayCalendar(year); }
         @JavascriptInterface public String classifyAppointment(String text) { return service.classifyAppointment(text).toString(); }

@@ -134,8 +134,16 @@
     '</section>';
   }
 
-  function attentionHtml(overdue,overdueCount,doses,now){
+  function attentionHtml(overdue,overdueCount,doses,now,lowStock){
     const rows=[];
+    (lowStock||[]).forEach((m,i)=>{
+      const n=Math.max(0,Math.floor(Number(m.stockQty)||0)),unit=String(m.stockUnit||'').trim()||(n===1?'unidad':'unidades');
+      rows.push('<div class="nx-row nx-row--med">'+
+        '<span class="nx-row__icon nx-row__icon--med">'+uiIcon('pill')+'</span>'+
+        '<button type="button" class="nx-row__body nx-row__link" data-home-stock="'+i+'"><strong>Reponer '+esc(m.name||'medicación')+'</strong>'+
+        '<small class="nx-text-danger">Quedan '+n+' '+esc(unit)+'</small></button>'+
+      '</div>');
+    });
     doses.forEach((d,i)=>{
       const late=Number(d.scheduledAt)<now-15*60000;
       rows.push('<div class="nx-row nx-row--med" data-home-dose-row="'+i+'">'+
@@ -156,7 +164,7 @@
     if(!rows.length)return '';
     const more=overdueCount>overdue.length?'<button type="button" class="nx-link-button" data-home-all="overdue">Ver las '+overdueCount+' tareas vencidas</button>':'';
     return '<section class="nx-block nx-block--attention" aria-labelledby="nxAttentionTitle">'+
-      '<header class="nx-block__head"><h2 id="nxAttentionTitle">Requiere atención</h2><span class="nx-count">'+(doses.length+overdueCount)+'</span></header>'+
+      '<header class="nx-block__head"><h2 id="nxAttentionTitle">Requiere atención</h2><span class="nx-count">'+(doses.length+overdueCount+(lowStock||[]).length)+'</span></header>'+
       '<div class="nx-card">'+rows.join('')+'</div>'+more+'</section>';
   }
 
@@ -261,6 +269,7 @@
     const upcoming=(Array.isArray(dashboard.upcoming)?dashboard.upcoming:[])
       .filter(i=>Number(i.dueAt)>=tomorrowStart).slice(0,6);
     const conflicts=findConflicts(todayItems);
+    const lowStock=Array.isArray(dashboard.medicationLowStock)?dashboard.medicationLowStock.slice(0,3):[];
 
     // Foco: en curso → siguiente de hoy → primero de los próximos días.
     let focus=null;
@@ -279,7 +288,7 @@
         '<p class="nx-hero__summary">'+esc(summaryText(todayItems,overdueCount,doses,now))+'</p>'+
       '</header>'+
       focusHtml(focus,conflicts,now)+
-      attentionHtml(overdue.slice(0,4),overdueCount,doses,now)+
+      attentionHtml(overdue.slice(0,4),overdueCount,doses,now,lowStock)+
       agendaHtml(todayItems,conflicts,now)+
       upcomingHtml(upcoming,now)+
       undatedHtml(undated,undatedCount);
@@ -294,6 +303,7 @@
       const i=Number(b.dataset.homeDose);setDose(doses[i],b.dataset.homeDoseStatus,b.closest('.nx-row'));
     }));
     q('[data-home-overdue]').forEach(b=>b.addEventListener('click',()=>completeTask(overdue[Number(b.dataset.homeOverdue)],b.closest('.nx-row'))));
+    q('[data-home-stock]').forEach(b=>b.addEventListener('click',()=>{const m=lowStock[Number(b.dataset.homeStock)];if(m&&typeof openMedication==='function'){openPanel('medications');setTimeout(()=>openMedication(Number(m.id)),40);}}));
     q('[data-home-overdue-open]').forEach(b=>b.addEventListener('click',()=>openTarget(overdue[Number(b.dataset.homeOverdueOpen)])));
     q('[data-home-undated]').forEach(b=>b.addEventListener('click',()=>completeTask(undated[Number(b.dataset.homeUndated)],b.closest('.nx-row'))));
     q('[data-home-undated-open]').forEach(b=>b.addEventListener('click',()=>openTarget(undated[Number(b.dataset.homeUndatedOpen)])));

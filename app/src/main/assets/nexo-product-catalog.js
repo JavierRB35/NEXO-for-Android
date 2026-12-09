@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.8.0",
-  "releaseNotes": "Inicio reúne tu día: lo siguiente, solapes, tareas vencidas y tomas con un toque. Las tareas vencidas ya no se cierran solas. El calendario recupera Semana (planificador por días) y Agenda. Inbox deja fuera promociones, envíos y chats: solo propone citas, tareas y vencimientos reales. Sin cambios en tus datos. Opcional.",
+  "versionName": "3.8.1",
+  "releaseNotes": "Avisos por defecto según la categoría (Mi salud: el día antes y 1 h antes), editables en Ajustes. Resumen a las 8:00 solo si hay eventos. Medicación: «No se puede omitir» y unidades restantes con aviso de reposición. Aparcamiento pasa a Lugares. Se retira la IA externa: todo se interpreta en el móvil. Opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [
@@ -41,7 +41,8 @@ window.NexoProductCatalog = {
           "features": [
             "Escritura y dictado para crear citas y notas",
             "Interpretación de fecha, categoría y avisos con confirmación",
-            "IA automática de citas con autorización, Gemini → Groq → local, campos completos y revisión antes de guardar"
+            "Interpretación 100 % local en el dispositivo, sin servicios de IA externos",
+            "Avisos por defecto según la categoría, editables en Ajustes"
           ]
         },
         {
@@ -156,6 +157,8 @@ window.NexoProductCatalog = {
             "Medicamentos, dosis, horarios y duración",
             "Avisos configurables por voz e historial de tomas",
             "Posponer diez minutos los avisos sin alterar las siguientes tomas",
+            "Tratamientos que no se pueden omitir",
+            "Unidades disponibles con descuento por toma y aviso de reposición",
             "No prescribe ni sustituye el consejo médico"
           ]
         },
@@ -175,15 +178,8 @@ window.NexoProductCatalog = {
           "description": "Guarda ubicaciones útiles.",
           "features": [
             "Fichas de lugares, direcciones y referencias",
-            "Acceso a navegación con Google Maps"
-          ]
-        },
-        {
-          "id": "aparcamiento",
-          "title": "Aparcamiento",
-          "description": "Recuerda dónde dejaste el coche.",
-          "features": [
-            "Guardar y consultar la ubicación del aparcamiento"
+            "Acceso a navegación con Google Maps",
+            "Aparcamiento: guarda dónde dejas el coche y vuelve con un toque"
           ]
         }
       ]

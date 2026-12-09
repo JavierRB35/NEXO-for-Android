@@ -40,7 +40,7 @@ sections=catalog["sections"]
 assert len(sections)>=5
 modules=[module for group in sections for module in group["modules"]]
 ids=[module["id"] for module in modules]
-assert len(ids)==len(set(ids))>=23,"Missing or duplicated product modules"
+assert len(ids)==len(set(ids))>=22,"Missing or duplicated product modules"  # 3.8.1: Aparcamiento dentro de Lugares
 for group in sections:
     assert group["title"] and group["icon"] and group["modules"]
 for module in modules:
@@ -54,7 +54,7 @@ mapped={
     "appointments":"calendario","recordings":"grabaciones","lists":"listas",
     "documents":"documentos","journal":"cuaderno","books":"libros",
     "media":"media","quotes":"frases","medications":"medicacion",
-    "vehicles":"vehiculos","places":"lugares","parking":"aparcamiento"
+    "vehicles":"vehiculos","places":"lugares"
 }
 assert panels==set(mapped),"Update catalog/coverage when Tools modules change: "+str(panels^set(mapped))
 assert set(mapped.values()).issubset(ids)

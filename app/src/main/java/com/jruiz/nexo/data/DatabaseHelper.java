@@ -22,7 +22,7 @@ import java.util.*;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "nexo.db";
-    private static final int DB_VERSION = 34;
+    private static final int DB_VERSION = 35;
     private static final String ITEM_SELECT_WITH_REMINDER =
             "SELECT items.*, EXISTS(SELECT 1 FROM reminders reminder_flag WHERE reminder_flag.item_id=items.id) AS has_reminder, " +
             "(SELECT COUNT(*) FROM record_links linked WHERE linked.owner_item_id=items.id " +
@@ -296,6 +296,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (oldVersion < 34) {
             // Solo tablas nuevas; conserva íntegramente la base anterior.
             VehicleRepository.createTables(db);
+        }
+        if (oldVersion < 35) {
+            // 3.8.1: tomas que no se pueden omitir. Aditiva; por defecto todo sigue omitible.
+            if (!columnExists(db, "medications", "skip_allowed")) db.execSQL("ALTER TABLE medications ADD COLUMN skip_allowed INTEGER NOT NULL DEFAULT 1");
         }
     }
 
@@ -961,7 +965,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "active INTEGER NOT NULL DEFAULT 1," +
                 "source_text TEXT NOT NULL DEFAULT ''," +
                 "created_at INTEGER NOT NULL," +
-                "updated_at INTEGER NOT NULL" +
+                "updated_at INTEGER NOT NULL," +
+                "skip_allowed INTEGER NOT NULL DEFAULT 1" +
                 ")");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_medications_active ON medications(active,start_at,end_at)");
         db.execSQL("CREATE TABLE IF NOT EXISTS medication_doses (" +
@@ -1584,6 +1589,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             out.put("undatedTasks", queryItems(openTask + " AND due_at=0", null, "created_at DESC", 5));
             out.put("undatedTaskCount", scalar("SELECT COUNT(*) FROM items WHERE deleted_at=0 AND " + openTask + " AND due_at=0"));
             out.put("medicationToday", getMedicationTodayDoses());
+            out.put("medicationLowStock", getLowStockMedications());
         } catch (Exception ignored) {}
         return out;
     }
@@ -1951,6 +1957,38 @@ public class DatabaseHelper extends SQLiteOpenHelper {
      * Devuelve todas las apariciones fechadas de Nexo en un rango. Las series se expanden
      * en memoria; SQLite conserva solo la regla y las excepciones.
      */
+    /** Resumen matinal (3.8.1): eventos de hoy no cancelados, ordenados por hora. */
+    public JSONArray getTodayEventsForSummary() {
+        JSONArray out = new JSONArray();
+        try {
+            ZoneId zone = ZoneId.systemDefault();
+            LocalDate today = LocalDate.now(zone);
+            long start = today.atStartOfDay(zone).toInstant().toEpochMilli();
+            long end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1;
+            JSONArray all = getCalendar(start, end);
+            ArrayList<JSONObject> rows = new ArrayList<>();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject o = all.optJSONObject(i);
+                if (o == null || !"event".equals(o.optString("type"))) continue;
+                String status = o.optString("status", "active");
+                String occ = o.optString("occurrenceStatus", "");
+                if ("cancelled".equals(status) || "deleted".equals(status) || "deleted".equals(occ) || "cancelled".equals(occ)) continue;
+                long due = o.optLong("dueAt", 0L);
+                if (due > end) continue;
+                rows.add(o);
+            }
+            // Todo el día primero; después por hora.
+            rows.sort((a, b) -> {
+                boolean at = a.optBoolean("hasTime", false) && !a.optBoolean("allDay", false);
+                boolean bt = b.optBoolean("hasTime", false) && !b.optBoolean("allDay", false);
+                if (at != bt) return at ? 1 : -1;
+                return Long.compare(a.optLong("dueAt"), b.optLong("dueAt"));
+            });
+            for (JSONObject o : rows) out.put(o);
+        } catch (Exception ignored) {}
+        return out;
+    }
+
     public JSONArray getCalendar(long start, long end) {
         ArrayList<JSONObject> rows = new ArrayList<>();
         if (start <= 0 || end < start) return new JSONArray();
@@ -2662,7 +2700,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         long now=System.currentTimeMillis();ContentValues v=new ContentValues();
         v.put("name",name);v.put("dose",in.optString("dose","").trim());v.put("reason",in.optString("reason","").trim());v.put("instructions",in.optString("instructions","").trim());
         v.put("schedule_mode",mode);v.put("interval_minutes",interval);v.put("times_json",times.toString());v.put("start_at",start);v.put("end_at",end);
-        v.put("lead_minutes",5);v.put("voice_enabled",in.optBoolean("voiceEnabled",true)?1:0);v.put("active",in.optBoolean("active",true)?1:0);v.put("source_text",in.optString("sourceText","").trim());
+        v.put("lead_minutes",5);v.put("voice_enabled",in.optBoolean("voiceEnabled",true)?1:0);v.put("active",in.optBoolean("active",true)?1:0);v.put("source_text",in.optString("sourceText","").trim());v.put("skip_allowed",in.optBoolean("skipAllowed",true)?1:0);
         if(in.has("stockQty")&&!in.isNull("stockQty"))v.put("stock_qty",Math.max(0,in.optDouble("stockQty",0)));else v.putNull("stock_qty");
         v.put("stock_unit",in.optString("stockUnit","").trim());if(in.has("lowStockThreshold")&&!in.isNull("lowStockThreshold"))v.put("low_stock_threshold",Math.max(0,in.optDouble("lowStockThreshold",0)));else v.putNull("low_stock_threshold");
         v.put("created_at",now);v.put("updated_at",now);long id=getWritableDatabase().insertOrThrow("medications",null,v);addHistory("tratamiento creado","medication",id,name);return id;
@@ -2674,7 +2712,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         String mode=in.has("scheduleMode")?safeMedicationMode(in.optString("scheduleMode")):old.optString("scheduleMode","once");int interval=in.has("intervalMinutes")?Math.max(0,in.optInt("intervalMinutes",0)):old.optInt("intervalMinutes",0);JSONArray times=in.has("times")?normalizeMedicationTimes(in.optJSONArray("times")):old.optJSONArray("times");if(times==null)times=new JSONArray();
         if("interval".equals(mode)&&interval<=0)return false;if("times".equals(mode)&&times.length()==0)return false;v.put("schedule_mode",mode);v.put("interval_minutes",interval);v.put("times_json",times.toString());
         long start=in.has("startAt")?in.optLong("startAt",0):old.optLong("startAt",0),end=in.has("endAt")?Math.max(0,in.optLong("endAt",0)):old.optLong("endAt",0);if(start<=0||end>0&&end<start)return false;v.put("start_at",start);v.put("end_at",end);
-        if(in.has("leadMinutes"))v.put("lead_minutes",5);if(in.has("voiceEnabled"))v.put("voice_enabled",in.optBoolean("voiceEnabled")?1:0);if(in.has("active"))v.put("active",in.optBoolean("active")?1:0);if(in.has("sourceText"))v.put("source_text",in.optString("sourceText","").trim());
+        if(in.has("leadMinutes"))v.put("lead_minutes",5);if(in.has("voiceEnabled"))v.put("voice_enabled",in.optBoolean("voiceEnabled")?1:0);if(in.has("active"))v.put("active",in.optBoolean("active")?1:0);if(in.has("sourceText"))v.put("source_text",in.optString("sourceText","").trim());if(in.has("skipAllowed"))v.put("skip_allowed",in.optBoolean("skipAllowed",true)?1:0);
         if(in.has("stockQty")){if(in.isNull("stockQty"))v.putNull("stock_qty");else v.put("stock_qty",Math.max(0,in.optDouble("stockQty",0)));}if(in.has("stockUnit"))v.put("stock_unit",in.optString("stockUnit","").trim());if(in.has("lowStockThreshold")){if(in.isNull("lowStockThreshold"))v.putNull("low_stock_threshold");else v.put("low_stock_threshold",Math.max(0,in.optDouble("lowStockThreshold",0)));}
         v.put("updated_at",System.currentTimeMillis());boolean ok=getWritableDatabase().update("medications",v,"id=?",new String[]{String.valueOf(id)})>0;if(ok)addHistory("tratamiento actualizado","medication",id,getMedication(id).optString("name"));return ok;
     }
@@ -2682,20 +2720,20 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public boolean deleteMedication(long id){SQLiteDatabase sql=getWritableDatabase();JSONObject m=getMedication(id);sql.delete("medication_doses","medication_id=?",new String[]{String.valueOf(id)});boolean ok=sql.delete("medications","id=?",new String[]{String.valueOf(id)})>0;if(ok)addHistory("tratamiento eliminado","medication",id,m.optString("name"));return ok;}
 
     public JSONObject getMedication(long id){
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT id,name,dose,reason,instructions,schedule_mode,interval_minutes,times_json,start_at,end_at,lead_minutes,voice_enabled,stock_qty,stock_unit,low_stock_threshold,active,source_text,created_at,updated_at FROM medications WHERE id=?",new String[]{String.valueOf(id)})){if(c.moveToFirst())return medicationJson(c);}catch(Exception ignored){}return new JSONObject();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT id,name,dose,reason,instructions,schedule_mode,interval_minutes,times_json,start_at,end_at,lead_minutes,voice_enabled,stock_qty,stock_unit,low_stock_threshold,active,source_text,created_at,updated_at,skip_allowed FROM medications WHERE id=?",new String[]{String.valueOf(id)})){if(c.moveToFirst())return medicationJson(c);}catch(Exception ignored){}return new JSONObject();
     }
 
     public JSONArray getMedications(String rawQuery,String mode){
         String q=RuleClassifier.norm(rawQuery==null?"":rawQuery.trim());
         if(q.equals("medicamento")||q.equals("medicamentos")||q.equals("medicacion")||q.equals("tratamiento")||q.equals("tratamientos"))q="";
         ArrayList<JSONObject> rows=new ArrayList<>();
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT id,name,dose,reason,instructions,schedule_mode,interval_minutes,times_json,start_at,end_at,lead_minutes,voice_enabled,stock_qty,stock_unit,low_stock_threshold,active,source_text,created_at,updated_at FROM medications ORDER BY active DESC,updated_at DESC",null)){
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT id,name,dose,reason,instructions,schedule_mode,interval_minutes,times_json,start_at,end_at,lead_minutes,voice_enabled,stock_qty,stock_unit,low_stock_threshold,active,source_text,created_at,updated_at,skip_allowed FROM medications ORDER BY active DESC,updated_at DESC",null)){
             while(c.moveToNext()){JSONObject m=medicationJson(c);boolean active=m.optBoolean("active",false)&&!(m.optLong("endAt",0)>0&&m.optLong("endAt")<System.currentTimeMillis());if("active".equals(mode)&&!active)continue;if("history".equals(mode)&&active)continue;if(!q.isBlank()){String all=RuleClassifier.norm(String.join(" ",m.optString("name"),m.optString("dose"),m.optString("reason"),m.optString("instructions"),m.optString("sourceText")));boolean ok=true;for(String t:q.split(" "))if(!t.isBlank()&&!all.contains(t)){ok=false;break;}if(!ok)continue;}m.put("active",active);m.put("nextDoseAt",getNextMedicationDose(m.optLong("id"),System.currentTimeMillis()-1));rows.add(m);}
         }catch(Exception ignored){}
         rows.sort((a,b)->{boolean aa=a.optBoolean("active"),ba=b.optBoolean("active");if(aa!=ba)return aa?-1:1;long an=a.optLong("nextDoseAt",0),bn=b.optLong("nextDoseAt",0);if(an>0&&bn>0)return Long.compare(an,bn);if(an>0)return -1;if(bn>0)return 1;return a.optString("name").compareToIgnoreCase(b.optString("name"));});JSONArray out=new JSONArray();for(JSONObject x:rows)out.put(x);return out;
     }
 
-    private JSONObject medicationJson(Cursor c){JSONObject o=new JSONObject();try{o.put("resultKind","medication");o.put("id",c.getLong(0));o.put("name",c.getString(1));o.put("title",c.getString(1));o.put("dose",c.getString(2));o.put("reason",c.getString(3));o.put("instructions",c.getString(4));o.put("scheduleMode",c.getString(5));o.put("intervalMinutes",c.getInt(6));o.put("times",new JSONArray(c.getString(7)==null?"[]":c.getString(7)));o.put("startAt",c.getLong(8));o.put("endAt",c.getLong(9));o.put("leadMinutes",c.getInt(10));o.put("voiceEnabled",c.getInt(11)==1);if(!c.isNull(12))o.put("stockQty",c.getDouble(12));o.put("stockUnit",c.getString(13));if(!c.isNull(14))o.put("lowStockThreshold",c.getDouble(14));o.put("active",c.getInt(15)==1);o.put("sourceText",c.getString(16));o.put("createdAt",c.getLong(17));o.put("updatedAt",c.getLong(18));}catch(Exception ignored){}return o;}
+    private JSONObject medicationJson(Cursor c){JSONObject o=new JSONObject();try{o.put("resultKind","medication");o.put("id",c.getLong(0));o.put("name",c.getString(1));o.put("title",c.getString(1));o.put("dose",c.getString(2));o.put("reason",c.getString(3));o.put("instructions",c.getString(4));o.put("scheduleMode",c.getString(5));o.put("intervalMinutes",c.getInt(6));o.put("times",new JSONArray(c.getString(7)==null?"[]":c.getString(7)));o.put("startAt",c.getLong(8));o.put("endAt",c.getLong(9));o.put("leadMinutes",c.getInt(10));o.put("voiceEnabled",c.getInt(11)==1);if(!c.isNull(12))o.put("stockQty",c.getDouble(12));o.put("stockUnit",c.getString(13));if(!c.isNull(14))o.put("lowStockThreshold",c.getDouble(14));o.put("active",c.getInt(15)==1);o.put("sourceText",c.getString(16));o.put("createdAt",c.getLong(17));o.put("updatedAt",c.getLong(18));o.put("skipAllowed",c.getColumnCount()<=19||c.isNull(19)||c.getInt(19)!=0);}catch(Exception ignored){}return o;}
 
     private static String safeMedicationMode(String s){String m=s==null?"":s.trim().toLowerCase(Locale.ROOT);return "interval".equals(m)||"times".equals(m)?m:"once";}
     private static JSONArray normalizeMedicationTimes(JSONArray in){TreeSet<String> set=new TreeSet<>();if(in!=null)for(int i=0;i<in.length();i++){String s=in.optString(i,"").trim();try{LocalTime t=LocalTime.parse(s);set.add(t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));}catch(Exception ignored){}}JSONArray a=new JSONArray();for(String s:set)a.put(s);return a;}
@@ -2713,10 +2751,18 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public long ensureMedicationDose(long medicationId,long scheduledAt){ContentValues v=new ContentValues();v.put("medication_id",medicationId);v.put("scheduled_at",scheduledAt);v.put("status","pending");v.put("action_at",0);v.put("note","");v.put("created_at",System.currentTimeMillis());return getWritableDatabase().insertWithOnConflict("medication_doses",null,v,SQLiteDatabase.CONFLICT_IGNORE);}
     public boolean setMedicationDoseStatus(long medicationId,long scheduledAt,String status){
         String st=("taken".equals(status)||"skipped".equals(status)||"snoozed".equals(status))?status:"pending";
+        // Una medicación marcada como «no se puede omitir» rechaza la omisión venga
+        // de donde venga (botón, notificación antigua, voz o asistente).
+        if("skipped".equals(st)&&!getMedication(medicationId).optBoolean("skipAllowed",true))return false;
+        String previous=getMedicationDoseStatus(medicationId,scheduledAt);
         ensureMedicationDose(medicationId,scheduledAt);
         ContentValues v=new ContentValues();v.put("status",st);v.put("action_at",System.currentTimeMillis());
         boolean ok=getWritableDatabase().update("medication_doses",v,"medication_id=? AND scheduled_at=?",new String[]{String.valueOf(medicationId),String.valueOf(scheduledAt)})>0;
         if(ok){
+            // 3.8.1: el stock (si se indicó) baja una unidad por toma realizada y
+            // se recupera si la toma vuelve a pendiente (Deshacer).
+            int stockDelta="taken".equals(st)&&!"taken".equals(previous)?-1:(!"taken".equals(st)&&"taken".equals(previous)?1:0);
+            if(stockDelta!=0)getWritableDatabase().execSQL("UPDATE medications SET stock_qty=MAX(0,stock_qty+?) WHERE id=? AND stock_qty IS NOT NULL",new Object[]{stockDelta,medicationId});
             JSONObject med=getMedication(medicationId);
             if(("taken".equals(st)||"skipped".equals(st))&&"once".equals(med.optString("scheduleMode"))){
                 ContentValues done=new ContentValues();done.put("active",0);done.put("updated_at",System.currentTimeMillis());
@@ -2747,8 +2793,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return a;
     }
 
-    public JSONArray getMedicationDoses(long medicationId,long from,long to){JSONArray a=new JSONArray();JSONObject med=getMedication(medicationId);if(med.length()==0)return a;long cursor=from-1;int count=0;while(count<500){long at=getNextMedicationDose(medicationId,cursor);if(at<=0||at>to)break;JSONObject o=new JSONObject();try{o.put("medicationId",medicationId);o.put("name",med.optString("name"));o.put("dose",med.optString("dose"));o.put("scheduledAt",at);o.put("status",getMedicationDoseStatus(medicationId,at));}catch(Exception ignored){}a.put(o);cursor=at;count++;}return a;}
+    public JSONArray getMedicationDoses(long medicationId,long from,long to){JSONArray a=new JSONArray();JSONObject med=getMedication(medicationId);if(med.length()==0)return a;long cursor=from-1;int count=0;while(count<500){long at=getNextMedicationDose(medicationId,cursor);if(at<=0||at>to)break;JSONObject o=new JSONObject();try{o.put("medicationId",medicationId);o.put("name",med.optString("name"));o.put("dose",med.optString("dose"));o.put("scheduledAt",at);o.put("status",getMedicationDoseStatus(medicationId,at));o.put("skipAllowed",med.optBoolean("skipAllowed",true));}catch(Exception ignored){}a.put(o);cursor=at;count++;}return a;}
 
+    /** Tratamientos activos con stock indicado y en o por debajo del umbral de reposición. */
+    public JSONArray getLowStockMedications(){
+        JSONArray out=new JSONArray();JSONArray meds=getMedications("","active");
+        for(int i=0;i<meds.length();i++){JSONObject m=meds.optJSONObject(i);if(m==null||!m.has("stockQty")||!m.has("lowStockThreshold"))continue;
+            if(m.optDouble("stockQty",0)<=m.optDouble("lowStockThreshold",0))out.put(m);}
+        return out;
+    }
     public JSONArray getMedicationTodayDoses(){ZoneId z=ZoneId.systemDefault();LocalDate d=LocalDate.now();long from=d.atStartOfDay(z).toInstant().toEpochMilli(),to=d.plusDays(1).atStartOfDay(z).toInstant().toEpochMilli()-1;JSONArray out=new JSONArray(),meds=getMedications("","active");for(int i=0;i<meds.length();i++){JSONObject m=meds.optJSONObject(i);if(m==null)continue;JSONArray ds=getMedicationDoses(m.optLong("id"),from,to);for(int j=0;j<ds.length();j++){JSONObject x=ds.optJSONObject(j);if(x!=null){try{x.put("leadMinutes",m.optInt("leadMinutes",5));x.put("voiceEnabled",m.optBoolean("voiceEnabled",true));}catch(Exception ignored){}out.put(x);}}}ArrayList<JSONObject> list=new ArrayList<>();for(int i=0;i<out.length();i++)if(out.optJSONObject(i)!=null)list.add(out.optJSONObject(i));list.sort(Comparator.comparingLong(x->x.optLong("scheduledAt")));JSONArray sorted=new JSONArray();for(JSONObject x:list)sorted.put(x);return sorted;}
 
     public JSONObject getMoreSummary() {
