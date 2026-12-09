@@ -4,14 +4,13 @@ root = Path(__file__).resolve().parents[1]
 app = (root / "app/src/main/assets/app.js").read_text(encoding="utf-8")
 html = (root / "app/src/main/assets/index.html").read_text(encoding="utf-8")
 
-# Inicio: Agenda tiene acceso propio; Calendario ya vive en la barra inferior.
-assert '<small>Agenda</small>' in html
+# Agenda (tareas y citas con filtros) se abre desde Herramientas y desde Inicio.
+home_js = (root / "app/src/main/assets/home-today.js").read_text(encoding="utf-8")
+assert 'data-panel="appointments"' in html
+assert "state.appointmentsFilter=b.dataset.homeAll==='undated'?'undated':'pending'" in home_js
 assert '<strong id="homeCalendarMonth">Completa</strong>' not in html
-assert "state.appointmentsFilter='pending';openPanel('appointments')" in app
 assert 'data-nav="calendar"' in html
 assert "function openHomeToday()" in app and "state.appointmentsWindow='today'" in app
-assert "function openHomeTomorrow()" in app and "state.appointmentsWindow='tomorrow'" in app
-assert "function openHomeWeek()" in app and "state.appointmentsWindow='week'" in app
 assert "if(state.appointmentsWindow==='tomorrow')" in app
 assert 'data-nav="inbox"' in html
 

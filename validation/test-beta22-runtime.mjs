@@ -7,6 +7,7 @@ const html=fs.readFileSync(root+'/app/src/main/assets/index.html','utf8');
 const nav=fs.readFileSync(root+'/app/src/main/assets/navigation.js','utf8');
 const app=fs.readFileSync(root+'/app/src/main/assets/app.js','utf8');
 const books=fs.readFileSync(root+'/app/src/main/assets/books.js','utf8');
+const homeToday=fs.readFileSync(root+'/app/src/main/assets/home-today.js','utf8');
 
 const errors=[];
 const calls=[];
@@ -45,7 +46,16 @@ const nativeBase={
   getAppVersion:()=> '3.7.0',
   getDisplayMode:()=> 'comfortable',
   getStartScreen:()=> 'today',
-  getHomeDashboard:()=> JSON.stringify({upcoming:[],todayCount:0,weekCount:0,inboxCount:0}),
+  getHomeDashboard:()=>{
+    const now=Date.now(),h=3600000;
+    return JSON.stringify({upcoming:[{id:9,title:'Vuelo',type:'event',dueAt:now+30*h,hasTime:true,category:'Viajes'}],todayCount:2,weekCount:3,inboxCount:0,
+      today:[{id:1,title:'Reunión A',type:'event',dueAt:now-h/2,endAt:now+h/2,hasTime:true,category:'Trabajo'},
+             {id:2,title:'Reunión B',type:'event',dueAt:now-h/4,endAt:now+h,hasTime:true,category:'Familia'},
+             {id:3,title:'Llamar',type:'task',dueAt:now,hasTime:false,status:'pending'}],
+      overdueTasks:[{id:4,title:'Pagar recibo',type:'task',dueAt:now-2*24*h,hasTime:false,status:'pending'}],overdueTaskCount:1,
+      undatedTasks:[{id:5,title:'Ordenar fotos',type:'task',dueAt:0,status:'pending'}],undatedTaskCount:1,
+      medicationToday:[{medicationId:7,name:'Ibuprofeno',dose:'600 mg',scheduledAt:now-h,status:'pending'}]});
+  },
   getFamilyStyleSearchIndex:()=> JSON.stringify({items:[],lists:[],medications:[],journal:[],inbox:[],recordings:[]}),
   getCommunicationCaptureSettings:()=> JSON.stringify({}),
   getRecordingStatus:()=> JSON.stringify({active:false,paused:false}),
@@ -85,7 +95,7 @@ window.NexoNative=new Proxy(nativeBase,{
   }
 });
 
-window.eval(nav+'\n'+app+'\n'+books+'\nwindow.__nexoTestInit=init;window.__nexoTestState=state;');
+window.eval(nav+'\n'+app+'\n'+homeToday+'\n'+books+'\nwindow.__nexoTestInit=init;window.__nexoTestState=state;');
 window.__nexoTestInit();
 
 assert.equal(errors.length,0,'La inicialización lanzó errores: '+errors.join('\n'));
@@ -106,7 +116,7 @@ assert.equal(errors.length,0,'Ajustes de transcripción lanzó errores: '+errors
 window.document.querySelector('[data-nav="today"]').dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
 
 const expected={
-  notes:'Notas',
+  appointments:'Agenda',
   recordings:'Grabaciones',
   lists:'Listas',
   documents:'Documentos',
@@ -131,23 +141,34 @@ for(const [panel,title] of Object.entries(expected)){
   assert.ok(window.document.querySelector('[data-screen="panel"]')?.classList.contains('active'),'Panel '+panel+' no quedó visible');
 }
 
-// Inicio no duplica accesos; los cuatro módulos siguen disponibles en Herramientas.
+// Notas es pestaña raíz: sin flecha atrás y sin duplicarse en Herramientas.
+window.document.querySelector('[data-nav="notes"]').click();
+assert.equal(window.__nexoTestState.lastPanel,'notes','La pestaña Notas debe abrir Notas');
+assert.ok(window.document.querySelector('#panelBack').classList.contains('hidden'),'Una pestaña raíz no muestra «atrás»');
+assert.equal(window.document.querySelector('[data-screen="tools"] [data-panel="notes"]'),null,'Notas no se duplica en Herramientas');
+// Inicio no duplica accesos; los módulos de organización están en Herramientas.
 assert.equal(window.document.querySelector('[data-screen="today"] .home-section--quick-access'),null,
   'Inicio no debe mostrar el bloque Accesos directos');
-for(const panel of ['notes','medications','lists','documents']){
+for(const panel of ['appointments','medications','lists','documents']){
   const button=window.document.querySelector('[data-screen="tools"] [data-panel="'+panel+'"]');
   assert.ok(button,'Falta acceso de Herramientas a '+panel);
   button.dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
   assert.equal(window.__nexoTestState.lastPanel,panel,'Herramientas no abre '+panel);
 }
 
-// El índice pesado se crea solo al buscar.
+// Inicio 3.8 pinta el centro del día sin construir el índice pesado de búsqueda.
+assert.ok(window.document.querySelector('#nxHomeToday .nx-hero__date'),'Inicio debe mostrar la fecha del día');
+assert.ok(window.document.querySelector('#nxHomeToday #nxTodayTitle'),'Inicio debe mostrar la agenda de hoy');
+assert.equal(window.document.querySelector('#homeSearchInput'),null,'La búsqueda vive en la pestaña Buscar, no duplicada en Inicio');
 const beforeSearch=calls.filter(x=>x==='getFamilyStyleSearchIndex').length;
-const input=window.document.querySelector('#homeSearchInput');
-input.value='seguro';
-input.dispatchEvent(new window.Event('input',{bubbles:true}));
-const afterSearch=calls.filter(x=>x==='getFamilyStyleSearchIndex').length;
-assert.equal(afterSearch,beforeSearch+1,'La búsqueda debe crear el índice una sola vez bajo demanda');
+assert.equal(beforeSearch,0,'Inicio no debe crear el índice de búsqueda');
+const homeText=window.document.querySelector('#nxHomeToday').textContent;
+assert.match(homeText,/En curso/,'El foco muestra lo que está en curso');
+assert.match(homeText,/Coincide con Reunión B/,'Inicio advierte de citas solapadas');
+assert.match(homeText,/Pagar recibo/,'Las tareas vencidas son visibles en Inicio');
+assert.match(homeText,/Ibuprofeno/,'Las tomas pendientes son visibles en Inicio');
+assert.match(homeText,/Ordenar fotos/,'Las tareas sin fecha no quedan ocultas');
+assert.match(homeText,/Vuelo/,'Próximos días visibles');
 
 // The Buscar tab opens the existing global search and Back returns to Inicio.
 const labels=[...window.document.querySelectorAll('.nav-item small')].map(e=>e.textContent);
@@ -159,6 +180,7 @@ const searchInput=window.document.querySelector('#searchInput');
 searchInput.value='seguro';
 searchInput.dispatchEvent(new window.Event('input',{bubbles:true}));
 await new Promise(resolve=>setTimeout(resolve,220));
+assert.equal(calls.filter(x=>x==='getFamilyStyleSearchIndex').length,1,'Buscar crea el índice una sola vez bajo demanda');
 assert.match(window.document.querySelector('#searchStatus').textContent,/resultado|No hay resultados/);
 window.NexoUI.handleBack();
 assert.equal(window.__nexoTestState.screen,'today');

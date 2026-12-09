@@ -20,7 +20,7 @@ checks = {
     "Staging privado": '"nexo_backup_work_"' in manager and 'context.getFilesDir()' in manager,
     "Instantánea SQLite consistente": "VACUUM INTO" in manager and "PRAGMA quick_check" in manager,
     "Verificación SHA-256 y relectura": "sha256(archive).equals(sha256(readback))" in manager and "inspectFile(readback, true)" in manager,
-    "Bloqueo restauración antigua con chat": 'manifest.optBoolean("chatIncluded")' in manager and 'throw new IOException("Esta copia incluye conversaciones' in manager,
+    "Copia antigua con chat restaurable y chat archivado": '"connect/chat.enc"' in manager and '"legacy_connect_archive"' in manager and 'throw new IOException("Esta copia incluye conversaciones' not in manager,
     "Sin claves ni conversación en nuevas copias": 'manifest.put("chatIncluded",false)' in manager and 'NexoConnectChatBackup' not in manager,
     "Restauración coordinada": "NexoAutoBackup.setRestoring(true)" in app and "NexoAutoBackup.setRestoring(false)" in app,
     "Restauración invalida huella": "NexoAutoBackup.restored(this)" in app,

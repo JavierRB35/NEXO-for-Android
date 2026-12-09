@@ -7,8 +7,8 @@ main=(root/'app/src/main/java/com/jruiz/nexo/MainActivity.java').read_text(encod
 holiday=(root/'app/src/main/java/com/jruiz/nexo/calendar/HolidayCalendarService.java').read_text(encoding='utf-8')
 
 # Inicio conserva Agenda como tarjeta y Calendario en navegación inferior.
-assert 'id="homeCalendarCard"' in html and 'id="homeRecordCard"' not in html
-assert '<small>Agenda</small>' in html and "$('#homeCalendarCard')" in js
+assert 'id="homeRecordCard"' not in html
+assert 'data-panel="appointments"' in html and 'id="nxHomeToday"' in html
 assert 'data-nav="calendar"' in html
 assert 'aria-label="Hablar con Nexo"' in html
 
