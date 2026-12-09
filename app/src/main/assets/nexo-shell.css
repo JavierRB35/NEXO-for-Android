@@ -10,3 +10,46 @@
   .panel-header.panel-header--root{grid-template-columns:minmax(0,1fr) auto}
   .panel-header.panel-header--root #panelAction{grid-column:2}
 }
+
+/* Calendario · selector de vista segmentado (Mes · Semana · Agenda) */
+.calendar-view-switch{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:0 0 10px;padding:3px;
+  border-radius:12px;background:var(--nx-surface-2);border:1px solid var(--nx-line)}
+.calendar-view-switch[hidden]{display:none}
+.calendar-view-switch button{min-height:34px;border:0;border-radius:9px;background:transparent;color:var(--nx-text-2);
+  font-size:.875rem;font-weight:650;transition:background .15s,color .15s}
+.calendar-view-switch button.is-active{background:var(--nx-surface);color:var(--nx-text);box-shadow:var(--nx-shadow)}
+.calendar-view-switch button:focus-visible{outline:2px solid var(--nx-primary);outline-offset:1px}
+
+/* Calendario · semana como planificador por días */
+.nx-week{display:grid;gap:8px;padding-bottom:88px}
+.nx-week-day{border-radius:var(--nx-radius-m);background:var(--nx-surface);border:1px solid var(--nx-line);overflow:hidden}
+.nx-week-day.is-today{border-color:var(--nx-primary);box-shadow:0 0 0 1px var(--nx-primary)}
+.nx-week-day.is-past{opacity:.72}
+.nx-week-day__head{display:flex;align-items:center;gap:12px;padding:8px 6px 8px 8px}
+.nx-week-day__date{display:grid;justify-items:center;width:48px;min-height:48px;padding:4px 0;border:0;border-radius:12px;
+  background:var(--nx-surface-2);color:var(--nx-text);flex:none;line-height:1.05}
+.nx-week-day.is-today .nx-week-day__date{background:var(--nx-primary);color:var(--nx-on-primary)}
+.nx-week-day__weekday{font-size:.6875rem;font-weight:750;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
+.nx-week-day__date strong{font-size:1.25rem;font-weight:750;font-variant-numeric:tabular-nums}
+.nx-week-day__load{display:grid;gap:5px;flex:1;min-width:0}
+.nx-week-day__load small{font-size:.8125rem;color:var(--nx-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-week-day__bar{display:block;height:6px;border-radius:6px;background:var(--nx-surface-2);overflow:hidden}
+.nx-week-day__bar span{display:block;height:100%;border-radius:6px;background:var(--nx-primary)}
+.nx-week-day__add{width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--nx-text-2);display:grid;place-items:center;flex:none}
+.nx-week-day__add .ui-icon{width:20px;height:20px}
+.nx-week-day__items{display:grid;border-top:1px solid var(--nx-line)}
+.nx-week-item{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border:0;border-top:1px solid var(--nx-line);
+  background:none;text-align:left;color:var(--nx-text);position:relative}
+.nx-week-item:first-child{border-top:0}
+.nx-week-item::before{content:"";width:3px;align-self:stretch;border-radius:3px;background:var(--calendar-item-color,var(--nx-primary));flex:none}
+.nx-week-item__time{width:92px;flex:none;font-size:.8125rem;font-weight:650;color:var(--nx-text-2);font-variant-numeric:tabular-nums}
+.nx-week-item__title{display:flex;align-items:center;gap:7px;flex:1;min-width:0}
+.nx-week-item__title .ui-icon{width:16px;height:16px;flex:none;color:var(--calendar-item-color,var(--nx-text-3))}
+.nx-week-item__title strong{font-size:.9375rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-week-item.is-done strong{color:var(--nx-text-3);text-decoration:line-through}
+.nx-week-item__clash{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--nx-warn-soft);color:var(--nx-warn);flex:none}
+.nx-week-item__clash .ui-icon{width:14px;height:14px}
+@media (max-width:360px){.nx-week-item__time{width:76px;font-size:.75rem}}
+/* El contenedor heredado era una pista horizontal con borde; el planificador no lo necesita. */
+.calendar-week-view{overflow:visible;background:transparent;border:0;border-radius:0}
+.nx-week-item__time.is-overdue{color:var(--nx-danger)}
