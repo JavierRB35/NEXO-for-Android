@@ -164,7 +164,9 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         db = new DatabaseHelper(getApplicationContext());
-        purgeRetiredExternalAi();
+        // Limpieza única de credenciales antiguas: AndroidKeyStore es lento (IPC),
+        // así que se hace fuera del hilo principal para no retrasar el arranque.
+        new Thread(this::purgeRetiredExternalAi, "nexo-ai-purge").start();
         com.jruiz.nexo.reminders.MorningSummary.schedule(this);
         service = new NexoService(this, db);
         familiaCloudSync = new NexoFamiliaCloudSync(getApplicationContext(), db);
@@ -201,11 +203,17 @@ public class MainActivity extends Activity {
             if (updatesStartupReady) updateManager.checkOnOpen();
         }
         if (db != null) {
-            try {
-                db.reconcileTemporalStatuses();
-                JSONArray meds=db.getMedications("","active");
-                for(int i=0;i<meds.length();i++){JSONObject m=meds.optJSONObject(i);if(m!=null)MedicationScheduler.scheduleNext(this,db,m.optLong("id"),System.currentTimeMillis()-1);}
-            } catch(Exception ignored) {}
+            // Rendimiento: conciliar estados y reprogramar medicación implica
+            // escrituras SQLite y llamadas a AlarmManager. Se hace en segundo plano
+            // para que volver a Nexo no bloquee la interfaz.
+            final Context app = getApplicationContext();
+            new Thread(() -> {
+                try {
+                    db.reconcileTemporalStatuses();
+                    JSONArray meds=db.getMedications("","active");
+                    for(int i=0;i<meds.length();i++){JSONObject m=meds.optJSONObject(i);if(m!=null)MedicationScheduler.scheduleNext(app,db,m.optLong("id"),System.currentTimeMillis()-1);}
+                } catch(Exception ignored) {}
+            }, "nexo-resume-reconcile").start();
         }
         boolean firstResume = firstResumeAfterCreate;
         firstResumeAfterCreate = false;

@@ -1,3 +1,11 @@
+## Nexo 3.8.2 — Rendimiento y batería
+
+- **Menos escrituras**: la conciliación de estados solo actualiza los eventos cuyo estado cambia de verdad. Antes reescribía todos los eventos (y su fecha de modificación) en cada apertura y en cada consulta de Hoy, Tareas o Citas, lo que además alteraba el orden «editado recientemente».
+- **Volver a Nexo sin tirones**: la conciliación de estados y la reprogramación de medicación al volver al primer plano se hacen en segundo plano.
+- **Arranque más rápido**: la limpieza de las claves de la IA retirada (AndroidKeyStore) sale del hilo principal.
+- **Batería**: el respaldo periódico de SMS y Calendario pasa de 15 minutos a 1 hora. La detección inmediata sigue a cargo del vigilante de cambios y del escaneo al abrir Nexo.
+- Misma base de datos (esquema 35), permisos y firma. Actualización opcional, versionCode 194.
+
 ## Nexo 3.8.1 — Avisos por categoría, resumen matinal, medicación y menos ruido
 
 - **Avisos por categoría**: al crear un evento o tarea con fecha sin pedir aviso, Nexo propone los de su categoría (Mi salud y Acompañar: 1 día y 1 hora antes; Analítica: 1 día; Cumpleaños: el día y 1 semana antes; Vehículos/ITV: 30 días y 1 día; Seguros: 30 días; Trabajo: 15 min…). Son visibles y se pueden quitar en cada evento. *Ajustes › Avisos* permite editarlos o restablecerlos. Funciona también en el alta rápida del calendario, que ahora detecta la categoría por el título. Los eventos ya guardados no cambian.

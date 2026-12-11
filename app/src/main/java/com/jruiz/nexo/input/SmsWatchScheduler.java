@@ -11,7 +11,10 @@ import android.provider.Telephony;
 public final class SmsWatchScheduler {
     static final int CONTENT_JOB_ID = 7350;
     static final int PERIODIC_JOB_ID = 7353;
-    private static final long PERIOD_MS = 15L * 60L * 1000L;
+    // Respaldo periódico: el watcher por TriggerContentUri y el escaneo al volver
+    // a Nexo ya detectan los cambios al momento. Una hora basta como red de
+    // seguridad y evita despertar el teléfono cada 15 minutos (batería).
+    private static final long PERIOD_MS = 60L * 60L * 1000L;
 
     private SmsWatchScheduler() {}
 

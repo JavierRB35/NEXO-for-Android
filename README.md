@@ -1,8 +1,10 @@
-# Nexo 3.8.1
+# Nexo 3.8.2
 
 Nexo es una aplicación Android **local-first** para organizar agenda, tareas, recordatorios, medicación, notas, documentos, listas, escritos, libros, grabaciones, lugares y capturas de Inbox desde una única interfaz.
 
-Esta versión corresponde a **Nexo 3.8.1**, `versionCode 193`, `applicationId com.jruiz.nexo` y base de datos local `nexo.db` esquema **35**.
+Esta versión corresponde a **Nexo 3.8.2**, `versionCode 194`, `applicationId com.jruiz.nexo` y base de datos local `nexo.db` esquema **35**.
+
+**Nuevo en 3.8.2:** Nexo más fluido y con menos gasto de batería: arranque y vuelta al primer plano sin bloquear la pantalla, sin reescrituras innecesarias de eventos y revisión en segundo plano de SMS y Calendario cada hora (la detección inmediata se mantiene). Sin cambios de datos ni permisos; actualización opcional.
 
 **Nuevo en 3.8.1:** avisos por defecto según la categoría (editables en Ajustes), resumen a las 8:00 solo si hay eventos, medicación no omitible y con unidades restantes, Aparcamiento dentro de Lugares y retirada de la IA externa: todo se interpreta en el dispositivo.
 
