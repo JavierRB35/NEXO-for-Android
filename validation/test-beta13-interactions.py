@@ -43,5 +43,5 @@ assert 'display:flex' in block
 assert 'flex-direction:row' in block
 assert '.note-editor-open .floating-actions{z-index:130}' in css
 
-assert 'v3.8.1' in html
+assert 'v3.8.2' in html
 print('Beta17 conserva las correcciones beta13 de interacción: OK')
