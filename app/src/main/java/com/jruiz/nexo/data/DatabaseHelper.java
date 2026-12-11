@@ -1419,17 +1419,21 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         // Eventos: misma semántica que Nexo Familia. Se decide por DÍA de fin,
         // no por la hora actual. Cancelado siempre se conserva.
         try {
-            db.execSQL(
-                    "UPDATE items SET status=CASE " +
+            // Rendimiento: solo se reescriben las filas cuyo estado cambia de verdad.
+            // Antes se actualizaban TODOS los eventos (y su updated_at) en cada
+            // apertura/consulta, lo que generaba escrituras innecesarias en disco.
+            String wantedStatus = "(CASE " +
                     "WHEN status_manual=1 THEN status " +
                     "WHEN status='cancelled' THEN 'cancelled' " +
                     "WHEN recurrence<>'none' THEN 'pending' " +
                     "WHEN status='done' THEN 'done' " +
                     "WHEN status='postponed' THEN 'postponed' " +
                     "WHEN due_at>0 AND (CASE WHEN end_at>0 THEN end_at ELSE due_at END)<CAST(? AS INTEGER) THEN 'done' " +
-                    "ELSE 'pending' END, updated_at=? " +
-                    "WHERE deleted_at=0 AND type='event'",
-                    new Object[]{start,now});
+                    "ELSE 'pending' END)";
+            db.execSQL(
+                    "UPDATE items SET status=" + wantedStatus + ", updated_at=? " +
+                    "WHERE deleted_at=0 AND type='event' AND status<>" + wantedStatus,
+                    new Object[]{start,now,start});
         } catch (Exception ignored) {}
 
         // Tareas, recordatorios y vencimientos conservan su semántica propia.
@@ -1455,7 +1459,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             while(cur.moveToNext()){
                 long id=cur.getLong(0),at=cur.getLong(1),until=cur.getLong(4);String recurrence=cur.getString(3);
                 ContentValues open=new ContentValues();open.put("status","pending");open.put("updated_at",now);
-                db.update("items",open,"id=? AND status_manual=0",new String[]{String.valueOf(id)});
+                db.update("items",open,"id=? AND status_manual=0 AND status<>'pending'",new String[]{String.valueOf(id)});
 
                 // Para cumpleaños/aniversarios y demás series anuales, la aparición
                 // pasada puede constar como hecha sin cerrar la serie.
