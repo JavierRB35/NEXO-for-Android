@@ -35,6 +35,6 @@ assert 'setPeriodic(24L * 60 * 60 * 1000)' in job
 assert 'isInstalledSignatureOfficial(activity)' in manager
 assert 'hasOfficialSigner(pkg)' in manager
 assert 'release.sha256.equals(hex(digest.digest()))' in manager
-assert "versionCode 193" in gradle
-assert "versionName '3.8.1'" in gradle
+assert "versionCode 194" in gradle
+assert "versionName '3.8.2'" in gradle
 print('Nexo 3.7.70: aviso al abrir, sin duplicados, y seguridad conservada: OK')

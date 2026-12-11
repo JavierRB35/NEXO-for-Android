@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.8.1",
-  "releaseNotes": "Avisos por defecto según la categoría (Mi salud: el día antes y 1 h antes), editables en Ajustes. Resumen a las 8:00 solo si hay eventos. Medicación: «No se puede omitir» y unidades restantes con aviso de reposición. Aparcamiento pasa a Lugares. Se retira la IA externa: todo se interpreta en el móvil. Opcional.",
+  "versionName": "3.8.2",
+  "releaseNotes": "Nexo más fluido y con menos gasto de batería: abre y vuelve al primer plano sin tirones, deja de reescribir todos los eventos en cada apertura y revisa SMS y Calendario en segundo plano cada hora en lugar de cada 15 minutos (lo nuevo se sigue detectando al momento). Opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [
