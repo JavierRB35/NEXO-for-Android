@@ -352,7 +352,7 @@ body .floating-actions .fab {border-radius:18px;box-shadow:var(--nx-shadow-float
   background:#355890;color:var(--nx-paper);
 }
 :root[data-nexo-theme="noche"] body :is(.record-form-actions,.book-detail-quick-actions,
-  .capture-crud-toolbar,.modal-head,.book-editor-toolbar,.note-reader-toolbar,.record-overflow-menu,
+  .capture-crud-toolbar,.record-overflow-menu,
   .linked-resource-row,.linked-owner-open,.related-picker-choice,.book-detail-head,.book-category-filter select,
   .book-card,.media-card,.place-card,.document-card.document-card--family,.med-dose-row,.recording-live-card,
   .agenda-row,.alert-row,.parking-strip,.journal-prompt,.nexo-person-row,.backup-card,.transcription-quality-card,
@@ -423,4 +423,81 @@ body .floating-actions .fab {border-radius:18px;box-shadow:var(--nx-shadow-float
 :root[data-nexo-theme="noche"] body .vehicle-due--soon>span {color:var(--nx-warn)}
 :root[data-nexo-theme="noche"] body .calendar-week-date.selected {
   color:var(--nx-primary);background:var(--nx-primary-soft);
+}
+
+/* Controles de los editores y avisos que solo aparecen con datos nativos. */
+:root[data-nexo-theme="noche"] body :is(
+  .vehicle-form input:not([type=checkbox]),.vehicle-form select,.vehicle-catalog-manage input,
+  .multi-time-remove,.holiday-calendar-note,.people-empty,.voice-reminder-row,.transcription-device-summary,
+  .attachment-chip,.series-banner,.alert-editor,.alert-chip,.original-capture,.detail-body,
+  .list-voice-box,.list-row-menu,.list-manage-summary,.list-elements-empty,.entry-cat,
+  .med-instructions,.med-confirm-note,.book-detail-preferences,.inbox-capture-context,
+  .related-event-origin,.capture-clone-notice,.about-catalog-group[open]>summary,
+  .agenda-share,.agenda-go,.journal-tag,.place-location-accuracy,.restore-check,
+  .book-progress-track,.list-card-track,.list-progress progress
+) {
+  background:var(--nx-surface-2);color:var(--nx-text);border-color:var(--nx-line-strong);
+}
+:root[data-nexo-theme="noche"] body .modal-sheet>.record-form-actions--compact {
+  background:var(--nx-elevated);border-color:var(--nx-line-strong);box-shadow:none;
+}
+:root[data-nexo-theme="noche"] body :is(.recording-info-card strong,.med-exact-warning span,
+  .transcription-quality-card small,.vehicle-check-group legend,.vehicle-check span,
+  .transcription-device-summary strong,.med-safety span) {color:var(--nx-text)}
+:root[data-nexo-theme="noche"] body :is(.recording-info-card span,.about-hero p) {color:var(--nx-text-2)}
+:root[data-nexo-theme="noche"] body :is(.vehicle-check,.vehicle-check-group,.vehicle-catalog-item) {
+  border-color:var(--nx-line-strong);
+}
+:root[data-nexo-theme="noche"] body :is(.capture-context:not([data-state="warning"]),.list-card-icon,
+  .linked-add,.linked-create,.linked-resource-kind,.related-picker-tabs>button.active,
+  .book-category-chip,.book-card-symbol--reading,.note-save-status:not([data-state="error"]),
+  .transcription-quality-badge,.agenda-category,.journal-prompt-action:active,.book-card-main:active,.note-card-open:active,
+  .header-weather-button:active,.weather-place-choice:active,.nexo-person-row:active) {
+  background:var(--nx-primary-soft);color:var(--nx-primary);border-color:var(--nx-line);
+}
+:root[data-nexo-theme="noche"] body :is(.transcription-quality-warning,.transcription-quality-warning strong,
+  .med-exact-warning strong,.notification-access-status.disabled strong) {color:var(--nx-warn)}
+:root[data-nexo-theme="noche"] body :is(.med-dose-row.taken,.notification-access-status.enabled,.gmail-status-badge.connected,
+  .book-card-symbol--finished,.place-status-icon--visited,.note-save-status[data-state="saved"]) {
+  background:var(--nx-success-soft);color:var(--nx-success);border-color:var(--nx-line);
+}
+
+/* La cabecera conserva el anclaje del editor y espacio para cerrar o dictar. */
+:root[data-nexo-theme="noche"] body .modal-sheet .modal-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px 12px 10px 16px;
+  border-radius:20px;
+  background:linear-gradient(110deg,var(--nx-surface),var(--nx-surface-2));
+  border:1px solid var(--nx-line-strong);
+}
+:root[data-nexo-theme="noche"] .modal-head #modalTitle {
+  margin:0;min-width:0;line-height:1.24;overflow-wrap:anywhere;color:var(--nx-text);
+}
+:root[data-nexo-theme="noche"] .modal-head .modal-head-actions {gap:6px}
+:root[data-nexo-theme="noche"] .modal-head .modal-head-actions button {
+  flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:14px;
+}
+:root[data-nexo-theme="noche"] .modal-head #modalClose {
+  background:var(--nx-elevated);color:var(--nx-text-2);
+}
+:root[data-nexo-theme="noche"] body :is(.note-reader-toolbar,.book-editor-toolbar) {
+  background:transparent;
+}
+:root[data-nexo-theme="noche"] body :is(.gmail-status-badge:not(.error),.family-sync-stats span,.journal-card-flag,.journal-read-flag,
+  .list-progress,.transcription-status.running,.upcoming-card--past,.upcoming-card--past .date-tile,
+  .recording-live-card.paused,.book-card-symbol--abandoned,.med-dose-row.skipped) {
+  background:var(--nx-surface-2);color:var(--nx-text-2);border-color:var(--nx-line);
+}
+:root[data-nexo-theme="noche"] .list-progress progress::-webkit-progress-bar {background:var(--nx-surface-2)}
+@media(max-width:360px) {
+  :root[data-nexo-theme="noche"] body .modal-sheet .modal-head {
+    padding:8px 8px 8px 12px;gap:6px;border-radius:17px;
+  }
+}
+:root[data-nexo-theme="noche"] #modalBody>.record-top-actions {border-bottom-color:var(--nx-line-strong)}
+:root[data-nexo-theme="noche"] body .note-save-status[data-state="dirty"] {
+  color:var(--nx-warn);background:var(--nx-warn-soft);
 }

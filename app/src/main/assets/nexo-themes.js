@@ -6,6 +6,11 @@
   const STATUS_BAR={vivo:'#F4F7FD',mediterraneo:'#FAF6ED',noche:'#121C2E'};
   function valid(theme){return THEMES.includes(theme)?theme:'vivo';}
   function remembered(){
+    // Android conserva la elección en preferencias. La vista web independiente usa almacenamiento local.
+    if(window.location?.search){
+      const initial=new URLSearchParams(window.location.search).get('theme');
+      if(THEMES.includes(initial))return initial;
+    }
     try{return valid(window.localStorage.getItem(KEY));}
     catch(_){return 'vivo';}
   }

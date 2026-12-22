@@ -297,7 +297,8 @@ public class MainActivity extends Activity {
     private void setupWebView() {
         webView = new WebView(this);
         // Evita un destello blanco mientras la WebView recupera la apariencia local.
-        applySystemChrome(getPreferences(MODE_PRIVATE).getString("nexoChrome", "vivo"));
+        String initialTheme = getPreferences(MODE_PRIVATE).getString("nexoChrome", "vivo");
+        applySystemChrome(initialTheme);
         setContentView(webView);
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -336,7 +337,8 @@ public class MainActivity extends Activity {
             }
         });
         webView.addJavascriptInterface(new Bridge(), "NexoNative");
-        webView.loadUrl("file:///android_asset/index.html");
+        // El tema debe llegar antes del primer pintado, incluso sin DOM Storage.
+        webView.loadUrl("file:///android_asset/index.html?theme=" + Uri.encode(initialTheme));
     }
 
     /**
