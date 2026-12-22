@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 360 200" fill="#fff">
+  <circle cx="294" cy="40" r="36" opacity=".09"/>
+  <circle cx="294" cy="40" r="25" opacity=".14"/>
+  <circle cx="294" cy="40" r="16" fill="#ffe4a6"/>
+  <path opacity=".17" d="M92 121Q156 83 203 89T308 66T360 43V200H0Z"/>
+  <path opacity=".18" d="M66 180Q154 98 225 102T360 68V200H0Z"/>
+  <path opacity=".25" fill="#071d48" d="M0 164Q90 114 207 129T360 86V200H0Z"/>
+  <path fill="none" stroke="#fff" stroke-linecap="round" opacity=".76" d="M234 37q4 0 6 3q2-4 7-5m3-8q3 0 5 2q2-3 5-3"/>
+</svg>

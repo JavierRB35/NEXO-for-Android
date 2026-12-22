@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.8.2",
-  "releaseNotes": "Nexo más fluido y con menos gasto de batería: abre y vuelve al primer plano sin tirones, deja de reescribir todos los eventos en cada apertura y revisa SMS y Calendario en segundo plano cada hora en lugar de cada 15 minutos (lo nuevo se sigue detectando al momento). Opcional.",
+  "versionName": "3.8.3",
+  "releaseNotes": "Nuevo diseño de Inicio, Calendario, Herramientas y los paneles de Nexo. El modo Noche elimina fondos blancos en formularios, tarjetas y diálogos, y ajusta el contraste para facilitar la lectura. Actualización opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [

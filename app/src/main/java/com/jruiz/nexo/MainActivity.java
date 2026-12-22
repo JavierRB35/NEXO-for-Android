@@ -296,6 +296,8 @@ public class MainActivity extends Activity {
 
     private void setupWebView() {
         webView = new WebView(this);
+        // Evita un destello blanco mientras la WebView recupera la apariencia local.
+        applySystemChrome(getPreferences(MODE_PRIVATE).getString("nexoChrome", "vivo"));
         setContentView(webView);
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -345,10 +347,15 @@ public class MainActivity extends Activity {
         android.view.Window window = getWindow();
         if (window == null) return;
         boolean dark = "noche".equals(theme);
+        int dialogOverlay = dark ? R.style.NexoOverlayNoche
+                : "mediterraneo".equals(theme) ? R.style.NexoOverlayMar : R.style.NexoOverlayVivo;
+        getTheme().applyStyle(dialogOverlay, true);
         int barColor;
         if (dark) barColor = android.graphics.Color.parseColor("#121C2E");
         else if ("mediterraneo".equals(theme)) barColor = android.graphics.Color.parseColor("#FAF6ED");
         else barColor = android.graphics.Color.parseColor("#F4F7FD");
+        webView.setBackgroundColor(barColor);
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(barColor));
         window.setStatusBarColor(barColor);
         window.setNavigationBarColor(barColor);
         android.view.View decor = window.getDecorView();
@@ -2199,7 +2206,11 @@ public class MainActivity extends Activity {
         }
         // La interfaz informa del tema visual activo para alinear la barra del
         // sistema. Solo presentación: no toca datos ni preferencias funcionales.
-        @JavascriptInterface public void applyChromeTheme(String theme) { runOnUiThread(() -> applySystemChrome(theme)); }
+        @JavascriptInterface public void applyChromeTheme(String theme) {
+            String appearance = "noche".equals(theme) || "mediterraneo".equals(theme) ? theme : "vivo";
+            getPreferences(MODE_PRIVATE).edit().putString("nexoChrome", appearance).apply();
+            runOnUiThread(() -> applySystemChrome(appearance));
+        }
         @JavascriptInterface public String getAppVersion() { return BuildConfig.VERSION_NAME; }
         @JavascriptInterface public String getUpdateStatus() { return updateManager == null ? "{}" : updateManager.getStatus().toString(); }
         @JavascriptInterface public void checkForUpdates() { if (updateManager != null) updateManager.check(true); }

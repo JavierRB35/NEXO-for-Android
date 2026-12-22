@@ -1,0 +1,28 @@
+<resources>
+    <!-- Se resuelve al crear cada AlertDialog de la actividad. -->
+    <style name="NexoOverlayVivo">
+        <item name="android:alertDialogTheme">@style/NexoDialogVivo</item>
+    </style>
+    <style name="NexoOverlayMar">
+        <item name="android:alertDialogTheme">@style/NexoDialogMar</item>
+    </style>
+    <style name="NexoOverlayNoche">
+        <item name="android:alertDialogTheme">@style/NexoDialogNoche</item>
+    </style>
+    <style name="NexoDialogVivo" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/nexo_dialog</item>
+        <item name="android:colorBackground">@color/white</item>
+        <item name="android:colorAccent">@color/nexo_primary</item>
+        <item name="android:textColorPrimary">@color/nexo_text</item>
+    </style>
+    <style name="NexoDialogMar" parent="@style/NexoDialogVivo">
+        <item name="android:colorBackground">#FFFCF6</item>
+        <item name="android:colorAccent">#12707A</item>
+    </style>
+    <style name="NexoDialogNoche" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/nexo_dialog</item>
+        <item name="android:colorBackground">#273A5A</item>
+        <item name="android:colorAccent">#8FB4FF</item>
+        <item name="android:textColorPrimary">#ECF2FC</item>
+    </style>
+</resources>

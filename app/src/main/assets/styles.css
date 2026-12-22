@@ -1272,10 +1272,10 @@ body{background:#f4f6f3}
   min-height:112px;
   margin:0;
   padding:9px 14px 14px;
-  border:1px solid #dce3dd!important;
+  border:1px solid var(--nx-line,#dce3dd);
   border-top:0!important;
   border-radius:0 0 20px 20px!important;
-  background:#fff!important;
+  background:var(--nx-surface,#fff);
   box-shadow:none!important;
 }
 .interpretation-status{margin:7px 4px 3px}
