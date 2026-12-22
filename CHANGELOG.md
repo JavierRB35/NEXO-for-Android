@@ -1,3 +1,9 @@
+## Nexo 3.8.3 — Diseño y modo Noche
+
+Nuevo diseño de Inicio, Calendario, Herramientas y los paneles de Nexo. El modo Noche elimina fondos blancos en formularios, tarjetas y diálogos, y ajusta el contraste para facilitar la lectura. Actualización opcional.
+
+Se mantiene el esquema 35 de la base de datos. Código de versión 195.
+
 ## Nexo 3.8.2 — Rendimiento y batería
 
 - **Menos escrituras**: la conciliación de estados solo actualiza los eventos cuyo estado cambia de verdad. Antes reescribía todos los eventos (y su fecha de modificación) en cada apertura y en cada consulta de Hoy, Tareas o Citas, lo que además alteraba el orden «editado recientemente».

@@ -87,3 +87,340 @@
 /* 3.8.1 · Stock de medicación */
 .med-stock{margin-top:4px;font-size:.8125rem;color:var(--nx-text-2)}
 .med-stock--low{color:var(--nx-danger);font-weight:700}
+
+/* Relieve y jerarquía comunes a las tres paletas */
+:root {
+  --nx-dusk: #142952;
+  --nx-sky: #2464bd;
+  --nx-mist: #dcedff;
+  --nx-paper: #fff;
+}
+:root[data-nexo-theme="mediterraneo"] {
+  --nx-dusk: #103e43;
+  --nx-sky: #147d82;
+  --nx-mist: #defaf2;
+}
+:root[data-nexo-theme="noche"] {
+  --nx-dusk: #13213e;
+  --nx-sky: #384d89;
+}
+body .topbar .brand {font-size:1.35rem;letter-spacing:-.045em}
+body .topbar .brand-logo {width:34px;height:34px}
+body .bottom-nav {box-shadow:0 -6px 26px #081e420a}
+:root[data-nexo-theme] .bottom-nav .nav-item.active {color:var(--nx-primary);border-radius:16px;background:var(--nx-primary-soft)}
+.bottom-nav .nav-item small {font-weight:600}
+.panel-header h2, .nx-hero__date {letter-spacing:-.035em}
+#nxHomeToday {gap:18px}
+.nx-hero__summary {margin-top:4px}
+.nx-block .nx-card, .calendar-view-switch, body .home-quote-guide.home-quote-guide--quiet {
+  border:1px solid var(--nx-line);
+  box-shadow:0 3px 12px #081e4206;
+}
+body .home-quote-guide.home-quote-guide--quiet {
+  background:linear-gradient(115deg,var(--nx-primary-soft),var(--nx-surface));
+  border-radius:20px;
+}
+.home-quote-guide .home-daily-quote {font:italic 1.08rem/1.5 Georgia,serif;color:var(--nx-text)}
+#nxHomeToday .nx-focus {
+  border-radius:24px;
+  padding:20px;
+  gap:12px;
+  background:linear-gradient(120deg,var(--nx-surface) 45%,var(--nx-primary-soft));
+}
+#nxHomeToday .nx-focus--calm {
+  background:linear-gradient(95deg,var(--nx-dusk),transparent 105%),url(horizon.svg) right top/100% 100% no-repeat,var(--nx-sky);
+  border-color:transparent;
+  box-shadow:0 10px 24px #081e421f;
+}
+.nx-focus--calm .nx-focus__title {
+  color:var(--nx-paper);
+  max-width:min(19ch,78%);
+  font-size:1.38rem;
+  line-height:1.18;
+}
+.nx-focus--calm .nx-focus__eyebrow, .nx-focus--calm .nx-focus__meta {color:var(--nx-mist)}
+.nx-focus--calm .nx-focus__eyebrow {letter-spacing:.11em}
+.nx-focus__actions .nx-chip-button {min-height:44px;flex:1 1 auto;max-width:100%}
+.nx-focus--calm .nx-chip-button {
+  background:var(--nx-paper);
+  color:var(--nx-dusk);
+  border:1px solid transparent;
+}
+.nx-focus--calm .nx-chip-button + .nx-chip-button {
+  color:var(--nx-paper);
+  border-color:#ffffff75;
+  background:#1025474d;
+}
+.nx-focus--calm .nx-chip-button:active {opacity:.85}
+
+/* Horizonte compartido. El velo oscuro mantiene legibles los títulos largos. */
+:root {
+  --nx-horizon: linear-gradient(105deg,var(--nx-dusk) 12%,rgba(10,30,57,.44)),
+    url(horizon.svg) right center / 185px 100% no-repeat, var(--nx-sky);
+  --nx-lift: 0 2px 3px #10254704,0 6px 18px #10254709;
+  --nx-glass: rgba(255,255,255,.14);
+}
+:root[data-nexo-theme] .screen > :is(.screen-heading,.panel-header) {
+  background:var(--nx-horizon);
+  padding:16px;
+  border-radius:22px;
+  box-shadow:var(--nx-shadow);
+  margin-bottom:16px;
+  align-items:start;
+}
+:root[data-nexo-theme] .screen :is(.screen-heading,.panel-header) h1 {
+  color:var(--nx-paper);
+  font-size:clamp(1.34rem,5.9vw,1.65rem);
+  letter-spacing:-.036em;
+  overflow-wrap:anywhere;
+}
+:root[data-nexo-theme] .screen :is(.screen-heading,.panel-header) p {
+  color:var(--nx-mist);
+  font-size:.875rem;
+  line-height:1.42;
+}
+.screen .screen-heading .eyebrow {display:none}
+.screen :is(.panel-header,.screen-heading)>div {min-width:0}
+:root[data-nexo-theme] .screen .panel-header .back-button,
+:root[data-nexo-theme] #captureBackBtn {
+  background:var(--nx-glass);
+  color:var(--nx-paper);
+  border:1px solid #ffffff47;
+}
+:root[data-nexo-theme] #captureBackBtn {padding:8px;gap:4px;font-size:.84rem}
+:root[data-nexo-theme] .screen .panel-header .back-button:active,
+:root[data-nexo-theme] #captureBackBtn:active {background:#ffffff38}
+
+/* Lanzador de herramientas: dos o cuatro columnas para los grupos de cuatro. */
+.screen .tools-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+:root[data-nexo-theme] .tools-grid .module-tile {
+  display:flex;
+  flex-direction:row;
+  justify-content:flex-start;
+  align-items:center;
+  text-align:left;
+  min-height:78px;
+  padding:12px 10px;
+  gap:9px;
+  border-radius:19px;
+  background:linear-gradient(125deg,var(--nx-surface) 55%,var(--nx-surface-2));
+  box-shadow:var(--nx-lift);
+}
+.screen .tools-grid .module-tile>.ui-icon {
+  width:22px;height:22px;padding:8px;flex:none;border-radius:13px;
+}
+.screen .tools-grid .module-tile span {min-width:0;text-align:inherit}
+.screen .tools-grid .module-tile strong {font-weight:680;overflow-wrap:anywhere}
+.screen .tool-group .section-heading h2 {font-size:1.04rem;letter-spacing:-.016em}
+@media(max-width:399px) {
+  :root[data-nexo-theme] .tools-grid .module-tile {
+    flex-direction:column;justify-content:center;text-align:center;min-height:96px;
+  }
+}
+@media(min-width:740px) {
+  .screen .tools-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+/* Calendario mensual, semanal, agenda y detalle horario */
+:root[data-nexo-theme] .screen[data-screen="calendar"] .calendar-toolbar {
+  background:var(--nx-horizon);border-radius:16px;box-shadow:var(--nx-lift);
+}
+:root[data-nexo-theme] .calendar-toolbar :is(.calendar-month-button,.text-button,.icon-button),
+:root[data-nexo-theme] #calendarMonthTitle {color:var(--nx-paper)}
+:root[data-nexo-theme] .calendar-toolbar .icon-button {background:var(--nx-glass)}
+:root[data-nexo-theme] #calendarMonthTitle {padding-inline-start:5px;letter-spacing:-.012em}
+.screen .calendar-view-switch {border-radius:15px;background:var(--nx-surface);box-shadow:var(--nx-lift)}
+.screen .calendar-view-switch button.is-active {
+  background:var(--nx-primary-soft);color:var(--nx-primary);border-radius:11px;box-shadow:none;
+}
+#calendarMonthRegion #calendarGrid>.calendar-day {border-radius:9px}
+.screen .calendar-weekdays {border-radius:10px;margin-bottom:3px}
+.screen .calendar-agenda-group h3,.screen .tgv-head h2 {letter-spacing:-.02em}
+.screen .tgv-board {border-radius:16px}
+.screen .calendar-agenda-item,.screen .nx-week-day {border-radius:16px;box-shadow:var(--nx-lift)}
+
+/* Biblioteca, notas, listas, salud, familia, lugares, archivos e integraciones.
+   Mantener los colores de estado y las marcas de categoría de cada registro. */
+:root[data-nexo-theme] body :is(
+  .item-card,.list-card,.lists-card,.task-row,.list-row,.history-row,.menu-row,
+  .med-card,.journal-card,.quote-card,.note-card,.book-card,.media-card,.books-search,
+  .document-card,.recording-card,.recording-info-card,.place-card,.parking-panel-card,
+  .vehicle-summary,.vehicle-card,.vehicle-panel-head,.vehicle-stat,.vehicle-service-row,
+  .family-result-card,.record-card,.family-sync-card,.inbox-cleanup-card,.gmail-connect-card,
+  .integration-card,.future-card,.backup-card,.about-card,.about-hero,.calendar-card,
+  .settings-accordion,.classification-preview,.search-box,.capture-card
+) {
+  border-radius:19px;
+  box-shadow:var(--nx-lift);
+}
+:root[data-nexo-theme] body :is(.books-search,.vehicle-summary,.about-hero,.recording-info-card,.classification-preview) {
+  background:linear-gradient(125deg,var(--nx-surface) 42%,var(--nx-primary-soft));
+  border-color:var(--nx-line);
+}
+:root[data-nexo-theme] .screen :is(.settings-accordion__icon,.journal-date-badge,.design-empty>.ui-icon) {
+  color:var(--nx-primary);background:var(--nx-primary-soft);border-radius:13px;
+}
+:root[data-nexo-theme] .screen .settings-accordion--open {
+  border-color:var(--nx-line-strong);box-shadow:var(--nx-shadow);
+}
+.screen .settings-accordion--open .settings-accordion__summary {
+  background:linear-gradient(100deg,var(--nx-surface),var(--nx-primary-soft));
+}
+:root[data-nexo-theme] body :is(.empty-state,.empty-card,.design-empty,.calendar-empty,.tgv-no-events) {
+  background:linear-gradient(145deg,var(--nx-surface),var(--nx-surface-2));
+  color:var(--nx-text-2);border:1px solid var(--nx-line);border-radius:19px;
+  box-shadow:var(--nx-lift);line-height:1.5;
+}
+.screen #panelContent>.empty-state::before,.screen #searchResults>.empty-state::before {
+  content:"";display:block;width:40px;height:4px;border-radius:4px;margin:0 auto 14px;
+  background:linear-gradient(90deg,var(--nx-primary),var(--nx-accent-two));
+}
+.screen :is(.books-tabs,.journal-filter-row,.query-chips,.related-picker-tabs) button {
+  border-radius:18px;font-weight:600;
+}
+.screen :is(.item-title,.books-search-title,.settings-accordion__label strong,.note-card strong) {
+  letter-spacing:-.015em;
+}
+
+/* Captura, edición, búsqueda, confirmaciones, voz y acciones persistentes */
+:root[data-nexo-theme] body :is(.modal-sheet,.voice-sheet,.confirm-sheet) {
+  background:var(--nx-elevated);box-shadow:var(--nx-shadow-float);
+  border-top-left-radius:26px;border-top-right-radius:26px;
+}
+body .modal-head h2,body .confirm-sheet h2 {letter-spacing:-.03em}
+body .modal-sheet::before,body .voice-sheet::before {background:var(--nx-line-strong)}
+body .modal,body .voice-overlay {background:rgba(6,17,40,.54)}
+body :is(.form-grid,.modal-form,.detail-grid,.books-search,.search-box,.capture-card)
+  :is(input:not([type]),input[type=text],input[type=search],input[type=number],textarea,select):focus-visible {
+  outline:2px solid var(--nx-primary);outline-offset:1px;
+}
+body :is(.primary-button,.secondary-button,.danger-button,.capture-mic-button) {border-radius:15px}
+:root[data-nexo-theme] body .primary-button:not(:disabled):not(:active),
+:root[data-nexo-theme] body .floating-actions .fab-add:not(:active) {
+  background:linear-gradient(125deg,var(--nx-primary),var(--nx-primary-press));
+  color:var(--nx-on-primary);box-shadow:var(--nx-shadow);
+}
+body .floating-actions .fab {border-radius:18px;box-shadow:var(--nx-shadow-float)}
+:root[data-nexo-theme] body .bottom-nav {box-shadow:0 -6px 24px #081e420a}
+:root[data-nexo-theme] body .nav-item.active>.ui-icon {background:transparent}
+:root[data-nexo-theme] body .startup-splash {
+  background:radial-gradient(ellipse at 50% 35%,var(--nx-surface),var(--nx-primary-soft));
+}
+
+/* Controles heredados con fondos blancos fijos, incluidos los editores. */
+:root[data-nexo-theme] body .topbar .header-today-date {color:var(--nx-text-2)}
+:root[data-nexo-theme] body :is(.search-box,.capture-mode-row,.capture-basics,.details-box,
+  .about-catalog-group,.about-catalog-group summary,.lists-empty,.books-stats,.med-module-note,
+  .place-filter,.books-status-filter,.secondary-button,.lists-new-inline,.vehicle-empty) {
+  background:var(--nx-surface);border-color:var(--nx-line);color:var(--nx-text);
+}
+:root[data-nexo-theme] #captureText {
+  background:var(--nx-surface);color:var(--nx-text);border-color:var(--nx-line);
+}
+:root[data-nexo-theme] #captureText:focus {border-color:var(--nx-primary)}
+:root[data-nexo-theme] body :is(.vehicle-empty p,.lists-empty p,.med-module-note small,
+  .about-release-notes,.member-assignment-empty,.books-filter-count,[data-place-count]) {
+  color:var(--nx-text-2);
+}
+:root[data-nexo-theme] body :is(.member-assignment-empty,.about-release-notes,.books-filter-count,
+  [data-place-count],.family-sync-badge:not(.family-sync-badge--ok),.books-stats summary span) {
+  background:var(--nx-surface-2);border-color:var(--nx-line);
+}
+:root[data-nexo-theme] body :is(.place-filter.active,.books-status-filter.active,.about-catalog-count,
+  .about-catalog-group-icon,.lists-empty-icon,.med-module-note-icon,.capture-mic-button:not(.listening)) {
+  background:var(--nx-primary-soft);color:var(--nx-primary);border-color:var(--nx-line-strong);
+}
+:root[data-nexo-theme] #clearCaptureBtn {background:var(--nx-surface-2);color:var(--nx-text-2)}
+:root[data-nexo-theme] #captureBackBtn.secondary-button,
+:root[data-nexo-theme] #panelAction .secondary-button {
+  background:var(--nx-glass);color:var(--nx-paper);border-color:#ffffff47;
+}
+:root[data-nexo-theme] .screen .tools-grid .module-tile>.ui-icon {
+  width:24px;height:24px;min-width:24px;max-width:24px;flex:0 0 auto;
+}
+
+/* Noche: superficies oscuras incluso en componentes con estilos independientes. */
+:root[data-nexo-theme="noche"] {
+  --nx-paper:#e1e9fa;
+  --nx-mist:#c3d5ef;
+  --nx-sky:#2a406b;
+}
+:root[data-nexo-theme="noche"] body .nx-focus--calm .nx-chip-button {
+  background:var(--nx-primary-soft);color:var(--nx-text);border-color:var(--nx-line-strong);
+}
+:root[data-nexo-theme="noche"] body .nx-focus--calm .nx-chip-button:first-child {
+  background:#355890;color:var(--nx-paper);
+}
+:root[data-nexo-theme="noche"] body :is(.record-form-actions,.book-detail-quick-actions,
+  .capture-crud-toolbar,.modal-head,.book-editor-toolbar,.note-reader-toolbar,.record-overflow-menu,
+  .linked-resource-row,.linked-owner-open,.related-picker-choice,.book-detail-head,.book-category-filter select,
+  .book-card,.media-card,.place-card,.document-card.document-card--family,.med-dose-row,.recording-live-card,
+  .agenda-row,.alert-row,.parking-strip,.journal-prompt,.nexo-person-row,.backup-card,.transcription-quality-card,
+  .search-history-toggle,.mini-stat,.weather-place-choice,.multi-time-row input[type=time],
+  .recording-player-row,.list-card,.note-reader-text,.about-version-row>span,.family-sync-badge,.inbox-capture-card,
+  .vehicle-select-line select,.vehicle-card,.vehicle-stat,.vehicle-service-row,.vehicle-panel-head,
+  .calendar-icon-guide,.settings-card:not(.settings-card--embedded),.calendar-quick-create,
+  .calendar-agenda-item,.calendar-week-date,.date-wrap,#captureAlertsSection,#captureDetails) {
+  background:var(--nx-surface);border-color:var(--nx-line);color:var(--nx-text);
+}
+:root[data-nexo-theme="noche"] body :is(.journal-prompt-next,.appointment-filters button:not(.active),
+  .book-favorite-toggle:not(.active),.related-picker-tabs>button:not(.active),.books-tab:not(.active),
+  .contextual-voice-button:not(.listening),.book-card-symbol--want,.place-status-icon--unknown,
+  .document-card__actions .icon-action:not(.icon-action--danger),.module-card__icon,.clear-button,
+  .calendar-marker-more,.vehicle-empty,.list-voice-hint--fab,.voice-stop-button) {
+  background:var(--nx-surface-2);border-color:var(--nx-line-strong);color:var(--nx-text);
+}
+:root[data-nexo-theme="noche"] body :is(.danger-button:not(.solid),.alert-remove,.icon-action--danger,
+  .gmail-status-badge.error,.note-save-status[data-state="error"],.recording-active-pill) {
+  background:var(--nx-danger-soft);border-color:var(--nx-danger-soft);color:var(--nx-danger);
+}
+:root[data-nexo-theme="noche"] body :is(.med-warnings,.med-exact-warning,.restore-warning,
+  .transcription-quality-warning,.family-sync-warning,.notification-access-status.disabled,
+  .book-favorite-toggle.active,.capture-context[data-state="warning"]) {
+  background:var(--nx-warn-soft);border-color:var(--nx-warn-soft);color:var(--nx-warn);
+}
+:root[data-nexo-theme="noche"] body :is(.family-sync-badge--ok,.done-tag) {
+  color:var(--nx-success);background:var(--nx-success-soft);
+}
+:root[data-nexo-theme="noche"] body :is(.search-box input,.modal-form input,.modal-form textarea,
+  .form-grid input,.form-grid textarea,select):not([type=checkbox]):not([type=radio]):not([type=range]):focus {
+  background-color:var(--nx-surface-2);color:var(--nx-text);border-color:var(--nx-primary);
+}
+:root[data-nexo-theme="noche"] #clearCaptureBtn {border-color:var(--nx-line)}
+:root[data-nexo-theme="noche"] body :is(.calendar-day.today,.calendar-day.selected) .day-number {
+  color:var(--nx-on-primary);
+}
+:root[data-nexo-theme="noche"] body .vehicle-empty p {color:var(--nx-text-2)}
+:root[data-nexo-theme="noche"] body :is(.about-catalog-group,.lists-empty,.books-stats,.med-module-note,
+  .backup-card,.journal-prompt,.vehicle-card,.linked-resource-row,.record-overflow-menu) :is(strong,h2,h3,summary) {
+  color:var(--nx-text);
+}
+:root[data-nexo-theme="noche"] body :is(.about-catalog-group,.lists-empty,.books-stats,.med-module-note,
+  .backup-card,.journal-prompt,.vehicle-card,.linked-resource-row) :is(p,small) {color:var(--nx-text-2)}
+.calendar-day .day-heading {gap:1px;max-width:100%}
+.calendar-day .day-total {color:var(--nx-text-2);font-size:min(.6875rem,11px)}
+@media(max-width:360px) {
+  .calendar-day .day-heading .day-number {min-width:20px;width:20px;height:20px;font-size:12px}
+}
+:root[data-nexo-theme="noche"] body :is(.books-stats-grid>span,.person-editor-preview,
+  .quick-list-preset,.pill.category-pill,.document-card__pill,.vehicle-summary-icon,
+  .vehicle-service-card,.vehicle-due,.toast,.hero-card) {
+  background:var(--nx-surface-2);color:var(--nx-text);border-color:var(--nx-line);
+}
+:root[data-nexo-theme="noche"] body :is(.quick-list-preset-icon,.place-map-direct.place-map-direct--compact) {
+  background:var(--nx-primary-soft);color:var(--nx-primary);border-color:var(--nx-line-strong);
+}
+:root[data-nexo-theme="noche"] body :is(.vehicle-summary strong,.vehicle-service-main,.vehicle-due button,
+  .vehicle-form label,.vehicle-select-line label,.vehicle-catalog-item strong) {color:var(--nx-text)}
+:root[data-nexo-theme="noche"] body :is(.vehicle-eyebrow,.vehicle-hint,.vehicle-service-main small,
+  .vehicle-summary small,.vehicle-file-row small,.vehicle-catalog-manage>p,.vehicle-due small,
+  .vehicle-due>span) {color:var(--nx-text-2)}
+:root[data-nexo-theme="noche"] body .vehicle-link {color:var(--nx-primary)}
+:root[data-nexo-theme="noche"] body .vehicle-cost {color:var(--nx-success)}
+:root[data-nexo-theme="noche"] body .vehicle-due--late {background:var(--nx-danger-soft)}
+:root[data-nexo-theme="noche"] body .vehicle-due--late>span {color:var(--nx-danger)}
+:root[data-nexo-theme="noche"] body .vehicle-due--soon {background:var(--nx-warn-soft)}
+:root[data-nexo-theme="noche"] body .vehicle-due--soon>span {color:var(--nx-warn)}
+:root[data-nexo-theme="noche"] body .calendar-week-date.selected {
+  color:var(--nx-primary);background:var(--nx-primary-soft);
+}
