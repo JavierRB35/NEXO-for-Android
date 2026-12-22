@@ -1,3 +1,9 @@
+## Nexo 3.8.4 — Preferencias de apariencia e icono
+
+Nexo recuerda el tema elegido al volver a abrir la app. El modo Noche mejora el contraste en formularios y ajustes. Las cabeceras de los editores tienen más espacio y el logo está centrado en el icono de inicio. Actualización opcional.
+
+Se mantiene el esquema 35 de la base de datos. Código de versión 196.
+
 ## Nexo 3.8.3 — Diseño y modo Noche
 
 Nuevo diseño de Inicio, Calendario, Herramientas y los paneles de Nexo. El modo Noche elimina fondos blancos en formularios, tarjetas y diálogos, y ajusta el contraste para facilitar la lectura. Actualización opcional.
