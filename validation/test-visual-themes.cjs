@@ -29,7 +29,7 @@ assert.ok(!main.includes('nexo.visual.theme.v1'),'La lógica de negocio no debe 
 assert.ok(!css.includes('.tgv-event--dragging{'),'No tocar comportamiento visual de arrastre');
 assert.ok(!css.includes('touch-action:'),'No modificar gestos');
 
-function execute(saved,denyStorage=false){
+function execute(saved,denyStorage=false,search=""){
   const data=new Map();
   if(saved!==undefined)data.set(THEME_KEY,saved);
   const writes=[];
@@ -61,12 +61,19 @@ function execute(saved,denyStorage=false){
     getItem(key){if(denyStorage)throw Error('denied');return data.get(key)||null;},
     setItem(key,val){if(denyStorage)throw Error('denied');data.set(key,val);writes.push([key,val]);}
   };
-  const context={document:doc,window:{localStorage:storage}};
+  const context={document:doc,URLSearchParams,window:{localStorage:storage,location:{search}}};
   vm.runInNewContext(js,context,{filename:'nexo-themes.js'});
   assert.ok(domEvents.DOMContentLoaded,'Registrar botones sin interrumpir la carga');
   domEvents.DOMContentLoaded();
   return {doc,buttons,meta,data,writes,theme:context.window.NexoVisualTheme};
 }
+for(const theme of ['vivo','mediterraneo','noche']){
+  const restored=execute(undefined,true,'?theme='+theme);
+  assert.equal(restored.theme.get(),theme);
+  assert.equal(restored.doc.documentElement.dataset.nexoTheme,theme);
+}
+assert.equal(execute('vivo',false,'?theme=noche').theme.get(),'noche');
+assert.equal(execute(undefined,true,'?theme=invalid').theme.get(),'vivo');
 let app=execute();
 assert.equal(app.theme.get(),'vivo','Primera instalación empieza en Nexo Vivo');
 assert.equal(app.doc.documentElement.dataset.nexoTheme,'vivo');

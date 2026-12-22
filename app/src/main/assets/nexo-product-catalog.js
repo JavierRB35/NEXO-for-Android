@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.8.3",
-  "releaseNotes": "Nuevo diseño de Inicio, Calendario, Herramientas y los paneles de Nexo. El modo Noche elimina fondos blancos en formularios, tarjetas y diálogos, y ajusta el contraste para facilitar la lectura. Actualización opcional.",
+  "versionName": "3.8.4",
+  "releaseNotes": "Nexo recuerda el tema elegido al volver a abrir la app. El modo Noche mejora el contraste en formularios y ajustes. Las cabeceras de los editores tienen más espacio y el logo está centrado en el icono de inicio. Actualización opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [

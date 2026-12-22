@@ -1,10 +1,11 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">@color/nexo_background</item>
+        <!-- Android dibuja esta ventana antes de que pueda leerse la preferencia del usuario. -->
+        <item name="android:windowBackground">@color/nexo_navy</item>
         <item name="android:colorAccent">@color/nexo_primary</item>
-        <item name="android:navigationBarColor">@color/nexo_background</item>
-        <item name="android:statusBarColor">@color/nexo_background</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/nexo_navy</item>
+        <item name="android:statusBarColor">@color/nexo_navy</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

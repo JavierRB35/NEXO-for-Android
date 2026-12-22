@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El centro visible del aro está al 50,5 % horizontal y al 46,2 % vertical.
+     Se compensa en proporción al tamaño que asigna el lanzador. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_launcher_foreground"
+    android:insetLeft="3.5%"
+    android:insetRight="4.5%"
+    android:insetTop="7.5%"
+    android:insetBottom="0.5%" />
