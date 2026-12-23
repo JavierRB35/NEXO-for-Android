@@ -7,6 +7,8 @@ const html=fs.readFileSync(root+'/app/src/main/assets/index.html','utf8');
 const nav=fs.readFileSync(root+'/app/src/main/assets/navigation.js','utf8');
 const app=fs.readFileSync(root+'/app/src/main/assets/app.js','utf8');
 const books=fs.readFileSync(root+'/app/src/main/assets/books.js','utf8');
+const notesView=fs.readFileSync(root+'/app/src/main/assets/notes-view.js','utf8');
+const quickAdd=fs.readFileSync(root+'/app/src/main/assets/quick-add.js','utf8');
 const homeToday=fs.readFileSync(root+'/app/src/main/assets/home-today.js','utf8');
 
 const errors=[];
@@ -95,7 +97,7 @@ window.NexoNative=new Proxy(nativeBase,{
   }
 });
 
-window.eval(nav+'\n'+app+'\n'+homeToday+'\n'+books+'\nwindow.__nexoTestInit=init;window.__nexoTestState=state;');
+window.eval(nav+'\n'+app+'\n'+homeToday+'\n'+notesView+'\n'+quickAdd+'\n'+books+'\nwindow.__nexoTestInit=init;window.__nexoTestState=state;');
 window.__nexoTestInit();
 
 assert.equal(errors.length,0,'La inicialización lanzó errores: '+errors.join('\n'));
