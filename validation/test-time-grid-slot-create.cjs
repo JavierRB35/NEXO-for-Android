@@ -100,7 +100,7 @@ test.board.fire('mousedown',{button:0,clientX:80,clientY:300,target:{closest:()=
 test.board.fire('mousemove',{clientX:120,clientY:300});test.flush();
 assert.equal(test.calls.length,0,'Arrastrar con el ratón cancela la creación');
 
-// Formulario real: fechas, hora de inicio y fin, 23:00→00:00 y sin autoguardar.
+// La franja llega al panel «Añadir a Nexo» sin autoguardar. Su contenido se prueba en test-quick-add.mjs.
 function extract(name){
   const start=app.indexOf('function '+name+'(');
   assert.ok(start>=0,'Falta función '+name);
@@ -113,36 +113,14 @@ function extract(name){
   assert.ok(end>begin);
   return app.slice(start,end);
 }
-const fields={};
-for(const id of ['captureDate','captureEndDate','captureTime','captureEndTime',
-  'captureAllDay','captureSubtitle','captureTitle'])fields[id]={value:'',checked:false,textContent:'',focus:noop};
-const done=[],manual=[];
-const appCtx={
-  Date,Number,String,
-  state:{screen:'calendar',homeTimelineVisible:false},
-  $:selector=>fields[selector.slice(1)],
-  isoDateLocal:d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),
-  prepareQuickNoteForType:(type,date)=>{done.push([type,date]);appCtx.state.screen='save';},
-  markCaptureManual:(...values)=>manual.push(...values),
-  syncCaptureAllDay:noop,refreshCaptureAlertEditor:noop,
-  setTimeout:noop
-};
+const opened=[];
+const appCtx={Date,Number,String,state:{screen:'calendar',homeTimelineVisible:false},openCalendarQuickCreate:(...args)=>opened.push(args)};
 vm.createContext(appCtx);
 vm.runInContext(extract('prepareTimeGridAppointment'),appCtx);
 appCtx.prepareTimeGridAppointment('2026-10-23',600,660);
-assert.equal(fields.captureDate.value,'2026-10-23');
-assert.equal(fields.captureEndDate.value,'2026-10-23');
-assert.equal(fields.captureTime.value,'10:00');
-assert.equal(fields.captureEndTime.value,'11:00');
-assert.equal(fields.captureAllDay.checked,false);
-assert.ok(fields.captureSubtitle.textContent.includes('10:00 – 11:00'));
-assert.deepEqual(manual,['dateTime']);
-assert.deepEqual(done,[['event','2026-10-23']]);
-appCtx.state.screen='calendar';
+appCtx.state={screen:'today',homeTimelineVisible:true};
 appCtx.prepareTimeGridAppointment('2026-10-23',1380,1440);
-assert.equal(fields.captureTime.value,'23:00');
-assert.equal(fields.captureEndTime.value,'00:00');
-assert.equal(fields.captureEndDate.value,'2026-10-24');
-assert.ok(fields.captureSubtitle.textContent.includes('día siguiente'));
-assert.equal(done.length,2,'No se guarda ninguna cita sin intervención del usuario');
+appCtx.state={screen:'search'};
+appCtx.prepareTimeGridAppointment('2026-10-23',600,660);
+assert.deepEqual(opened,[['2026-10-23',600,660],['2026-10-23',1380,1440]]);
 console.log('OK: franja horaria completa, desplazamiento seguro, eventos existentes y formulario prellenado');

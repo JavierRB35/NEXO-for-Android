@@ -1,4 +1,4 @@
 {
-  "versionName": "3.8.4",
-  "notes": "Nexo recuerda el tema elegido al volver a abrir la app. El modo Noche mejora el contraste en formularios y ajustes. Las cabeceras de los editores tienen más espacio y el logo está centrado en el icono de inicio. Actualización opcional."
+  "versionName": "3.9.0",
+  "notes": "Notas con índice de títulos, buscador, etiquetas y notas fijadas. Inicio muestra primero lo pendiente. Nuevo panel para añadir citas, tareas y notas con una sola frase, también desde Calendario y Agenda. Ajustes se abre contraído y los días del calendario se ven redondos. Actualización opcional."
 }

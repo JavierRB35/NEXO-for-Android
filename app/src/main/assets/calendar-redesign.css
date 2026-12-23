@@ -47,16 +47,6 @@
 .home-quote-head button{min-height:36px;padding:5px 9px;font-size:.75rem;font-weight:700;color:var(--nx-primary,#2563eb);background:var(--nx-surface-2,#eef4fc);border:0;border-radius:9px}
 .home-daily-quote p{margin:5px 0;line-height:1.35;font-size:.83rem;font-style:italic;white-space:pre-wrap;overflow-wrap:anywhere}
 .home-daily-quote small{font-size:.75rem;color:var(--nx-text-2,#64748b)}
-.calendar-quick-create{display:grid;gap:12px}
-.calendar-quick-choice{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.calendar-quick-choice button{min-height:40px;border:1px solid var(--nx-line,#d8e1ed);background:var(--nx-surface-2,#eef3fb);color:var(--nx-text,#17253c);border-radius:11px;font-weight:700}
-.calendar-quick-choice button.active{color:#fff;background:var(--nx-primary,#2563eb);border-color:var(--nx-primary,#2563eb)}
-.calendar-quick-create>label:not(.calendar-quick-check){display:grid;gap:5px;font-size:.79rem;font-weight:700;color:var(--nx-text-2,#475569)}
-.calendar-quick-create>label input{min-height:44px;border:1px solid var(--nx-line,#d8e1ed);border-radius:10px;padding:9px;color:var(--nx-text,#17253c);background:var(--nx-surface,#fff)}
-.calendar-quick-check{display:flex;align-items:center;gap:10px;font-weight:650;font-size:.85rem}
-.calendar-quick-check input{width:21px;height:21px;accent-color:var(--nx-primary,#2563eb)}
-.calendar-quick-buttons{display:flex;justify-content:space-between;gap:10px;margin-top:2px}
-.calendar-quick-buttons button{flex:1}
 .tgv-task-no-time{display:grid;gap:4px;padding:8px 10px;background:var(--nx-surface-2,#f2f6fc);border:1px solid var(--nx-line,#d8e1ed);border-radius:12px;margin:0 0 6px}
 .tgv-task-no-time-label{color:var(--nx-text-2,#475569);font-size:.78rem;font-weight:750;margin-bottom:2px}
 .tgv-task-no-time .tgv-all-day-event{margin:0}

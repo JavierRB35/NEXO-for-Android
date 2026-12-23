@@ -55,9 +55,6 @@
 .nx-week-item__time.is-overdue{color:var(--nx-danger)}
 
 /* Alta rápida de calendario: inicio y fin en la misma fila, sin desplazar. */
-.calendar-quick-times{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.calendar-quick-times label{min-width:0}
-.calendar-quick-times input{width:100%;min-width:0}
 
 /* 3.8.1 · Medicación que no se puede omitir */
 .med-no-skip{display:inline-flex;align-items:center;align-self:center;gap:4px;margin-top:4px;padding:3px 9px;border-radius:999px;background:var(--nx-warn-soft);color:var(--nx-warn);font-size:.75rem;font-weight:700;white-space:nowrap}
@@ -359,7 +356,7 @@ body .floating-actions .fab {border-radius:18px;box-shadow:var(--nx-shadow-float
   .search-history-toggle,.mini-stat,.weather-place-choice,.multi-time-row input[type=time],
   .recording-player-row,.list-card,.note-reader-text,.about-version-row>span,.family-sync-badge,.inbox-capture-card,
   .vehicle-select-line select,.vehicle-card,.vehicle-stat,.vehicle-service-row,.vehicle-panel-head,
-  .calendar-icon-guide,.settings-card:not(.settings-card--embedded),.calendar-quick-create,
+  .calendar-icon-guide,.settings-card:not(.settings-card--embedded),
   .calendar-agenda-item,.calendar-week-date,.date-wrap,#captureAlertsSection,#captureDetails) {
   background:var(--nx-surface);border-color:var(--nx-line);color:var(--nx-text);
 }

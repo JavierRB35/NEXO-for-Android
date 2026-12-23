@@ -10,13 +10,13 @@ importer=(root/'app/src/main/java/com/jruiz/nexo/migration/NexoFamiliaImporter.j
 seed=root/'app/src/main/assets/nexo_familia_seed_v1.json'
 
 assert "applicationId 'com.jruiz.nexo'" in gradle
-assert "versionCode 196" in gradle
-assert "versionName '3.8.4'" in gradle
-assert 'v3.8.4' in html
+assert "versionCode 197" in gradle
+assert "versionName '3.9.0'" in gradle
+assert 'v3.9.0' in html
 assert 'APP_NAME="Nexo_3_8_1"' in script
 assert 'assembleRelease' in script and 'apksigner' in script
 assert 'DB_NAME = "nexo.db"' in db and 'DB_VERSION = 35' in db
 assert 'manifest.put("appVersion", BuildConfig.VERSION_NAME);' in backup
 assert not seed.exists(), 'La APK no debe volver a incluir una snapshot familiar privada'
 assert 'validatePayload(payload, events, rules)' in importer
-print('Nexo 3.8.4, versionCode 196, applicationId, BD 35 y snapshot privada retirada: OK')
+print('Nexo 3.9.0, versionCode 197, applicationId, BD 35 y snapshot privada retirada: OK')

@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.8.4",
-  "releaseNotes": "Nexo recuerda el tema elegido al volver a abrir la app. El modo Noche mejora el contraste en formularios y ajustes. Las cabeceras de los editores tienen más espacio y el logo está centrado en el icono de inicio. Actualización opcional.",
+  "versionName": "3.9.0",
+  "releaseNotes": "Notas con índice de títulos, buscador, etiquetas y notas fijadas. Inicio muestra primero lo pendiente. Nuevo panel para añadir citas, tareas y notas con una sola frase, también desde Calendario y Agenda. Ajustes se abre contraído y los días del calendario se ven redondos. Actualización opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [
@@ -15,7 +15,8 @@ window.NexoProductCatalog = {
           "title": "Inicio y agenda de hoy",
           "description": "Un vistazo a las próximas citas y compromisos.",
           "features": [
-            "Panel de hoy, mañana y próximos siete días",
+            "Lo que está en curso o lo siguiente, con acceso a la ruta",
+            "Tomas y tareas vencidas que se resuelven con un toque",
             "Acceso a agenda del día y próximos eventos",
             "Frase del día y resumen compacto de próximas citas y tareas"
           ]
@@ -39,8 +40,9 @@ window.NexoProductCatalog = {
           "title": "Captura rápida y voz",
           "description": "Introduce información y revísala antes de guardarla.",
           "features": [
-            "Escritura y dictado para crear citas y notas",
-            "Interpretación de fecha, categoría y avisos con confirmación",
+            "Panel «Añadir a Nexo» para guardar una cita, una tarea o una nota con una sola frase, escrita o dictada",
+            "Abierto desde Inicio, Calendario o Agenda, con el día ya puesto",
+            "Interpretación de fecha, categoría, personas y avisos, con cada dato corregible antes de guardar",
             "Interpretación 100 % local en el dispositivo, sin servicios de IA externos",
             "Avisos por defecto según la categoría, editables en Ajustes"
           ]
@@ -75,6 +77,7 @@ window.NexoProductCatalog = {
           "description": "Guarda ideas, anotaciones y referencias.",
           "features": [
             "Creación, lectura y edición de notas",
+            "Índice de títulos, buscador, etiquetas y notas fijadas",
             "Compartir desde la propia nota"
           ]
         },

@@ -5,7 +5,7 @@ import {JSDOM, VirtualConsole} from 'jsdom';
 
 const assets=process.cwd()+'/app/src/main/assets/';
 const read=file=>fs.readFileSync(assets+file,'utf8');
-const errors=[],saved=[],confirms=[];let accept=true;
+const errors=[],saved=[],confirms=[];let accept=true,canSave=true;
 const virtualConsole=new VirtualConsole();
 virtualConsole.on('jsdomError',e=>errors.push(e.message));
 const {window:w}=new JSDOM(read('index.html'),{runScripts:'outside-only',pretendToBeVisual:true,url:'https://nexo.local/',virtualConsole});
@@ -20,17 +20,19 @@ const event=(id,title,extra={})=>({id,title,type:'event',category:'Trabajo',stat
 const found={
   'Dentista el 29 con Ana':{type:'event',title:'Dentista',category:'Mi salud',dueDate:'2030-01-29',dueTime:'10:00',hasTime:true},
   'Comprar pan':{type:'task',title:'Comprar pan',category:'Compras'},
+  'Dentista a las 10':{type:'event',title:'Dentista',category:'Mi salud',dueDate:'2026-01-01',dueTime:'10:00',hasTime:true,temporalSource:'día inferido por hora'},
   'Reunión':{type:'event',title:'Reunión',category:'Trabajo'},
   'Tomar jarabe':{type:'medication',title:'Tomar jarabe',category:'Mi salud'}
 };
 const classify=text=>JSON.stringify({type:'note',title:text,category:'Otro',dueDate:'',dueTime:'',warnings:[],reminderLeadMinutes:[],recurrence:'none',...(found[text]||{})});
 const native={
-  getAppVersion:()=>'3.8.4',getDisplayMode:()=>'comfortable',getStartScreen:()=>'today',
+  getAppVersion:()=>'3.9.0',getDisplayMode:()=>'comfortable',getStartScreen:()=>'today',
   getHomeDashboard:()=>JSON.stringify({upcoming:[],today:[event(1,'Vacaciones'),event(2,'Llamar',{type:'task'}),event(3,'Enviado',{type:'task',status:'done'})],
     overdueTasks:[],undatedTasks:[],medicationToday:[]}),
   getPeople:()=>JSON.stringify([{id:4,name:'Ana'},{id:5,name:'Mariana'}]),
   classify,classifyAppointment:classify,canScheduleExactAlarms:()=>true,
-  saveCapture:json=>{saved.push(['item',JSON.parse(json)]);return '{"ok":true,"id":9}';},
+  getCategoryAlertDefaults:()=>'{"Mi salud":[60,1440]}',
+  saveCapture:json=>{if(!canSave)return '{"ok":false,"error":"fallo simulado"}';saved.push(['item',JSON.parse(json)]);return '{"ok":true,"id":9}';},
   saveNote:json=>{saved.push(['note',JSON.parse(json)]);return 8;}
 };
 const objects=/^(getBackup|getMore|getLastParking|getToday|getUpdate|getAbout|getRecordingStatus|getTranscription|getHeader|getCommunication|getNexoFamiliaCloud|getNexoFamiliaImport|getInputHub|getMedicationMessageS|getJournalDailyPick|getCategoryAlert|getStartupWeather|getFamilyStyle|parse|interpret)/;
@@ -39,12 +41,12 @@ w.NexoNative=new Proxy(native,{get:(target,key)=>target[key]||(()=>{
   return /Count$|^getPreferred|^getNextOcc/.test(name)?0:objects.test(name)?'{}':name.startsWith('get')?'[]':false;
 })});
 // Un solo ámbito, como en la app: los módulos comparten las funciones de app.js.
-w.eval(['navigation.js','app.js','home-today.js','notes-view.js','quick-add.js'].map(read).join('\n;')+'\n;window.__state=state;init();');
+w.eval(['navigation.js','app.js','home-today.js','time-grid.js','calendar-views.js','notes-view.js','quick-add.js'].map(read).join('\n;')+'\n\n;window.__state=state;window.__slot=prepareTimeGridAppointment;window.__voice=applyAppointmentVoice;init();');
 const $=selector=>w.document.querySelector(selector),all=selector=>[...w.document.querySelectorAll(selector)];
 const values=()=>Object.fromEntries(all('.quick-add-row').map(row=>[row.dataset.quickField,row.querySelector('.quick-add-value').textContent]));
 const type=text=>{$('#quickAddText').value=text;$('#quickAddText').dispatchEvent(new w.Event('input'));};
 const closed=()=>$('#modal').classList.contains('hidden');
-const open=()=>{$('#calendarAddFab').click();assert(!closed(),'El + de Inicio abre el panel');};
+const open=()=>{$('#calendarAddFab').click();assert(!closed(),'El + abre el panel');};
 
 $('[data-nav="today"]').click();
 assert.deepEqual(all('.nx-row--agenda strong').map(e=>e.textContent).filter(t=>/Vacaciones|Llamar|Enviado/.test(t)),['Vacaciones','Llamar'],'«Después» no repite lo ya hecho');
@@ -75,6 +77,37 @@ accept=true;$('#modalClose').click();assert(closed()&&confirms.length===2);asser
 open();type('Tomar jarabe');assert($('[data-quick-medication]'),'La medicación se ofrece en su propio apartado');
 type('Dentista el 29 con Ana');$('#quickAddMore').click();
 assert.equal(w.__state.screen,'save');assert.equal($('#captureTitle').value,'Dentista');assert.equal($('#captureDate').value,'2030-01-29');
+
+// Calendario: el día elegido manda cuando la frase no dice otro.
+const local=ms=>new Date(ms).toLocaleString('sv-SE',{timeZone:'Europe/Madrid'}).slice(0,16);
+const calendar=()=>{$('[data-nav="calendar"]').click();w.__state.calendarSelected='2030-03-14';};
+calendar();open();
+assert.match(values().when,/14 mar, todo el día/,'Enseña el día antes de escribir');
+$('#modalClose').click();assert(closed()&&confirms.length===2,'Sin escribir nada se cierra sin preguntar');
+calendar();open();type('Dentista a las 10');canSave=false;$('#quickAddSave').click();
+assert(!closed(),'Si no se puede guardar, el panel conserva lo escrito');
+canSave=true;$('#quickAddSave').click();
+let last=saved.at(-1)[1];
+assert.equal(local(last.dueAt),'2030-03-14 10:00');assert.equal(last.category,'Mi salud');assert.deepEqual(last.reminderLeadMinutes,[60,1440],'Avisos de la categoría');
+assert.equal(w.__state.screen,'calendar');assert.equal(w.__state.calendarSelected,'2030-03-14');
+calendar();open();type('Dentista el 29 con Ana');$('#quickAddSave').click();
+assert.equal(local(saved.at(-1)[1].dueAt),'2030-01-29 10:00','Si la frase dice otro día, vale ese');
+assert.equal(w.__state.calendarSelected,'2030-01-29','El calendario va al día guardado');
+calendar();open();type('Comprar pan');$('#quickAddSave').click();
+last=saved.at(-1)[1];assert.equal(last.type,'task');assert.equal(last.hasTime,false);assert.equal(local(last.dueAt).slice(0,10),'2030-03-14');
+calendar();w.__slot('2030-03-14',1380,1440);
+assert.match(values().when,/14 mar, 23:00 a 00:00/);type('Dentista a las 10');$('#quickAddSave').click();
+last=saved.at(-1)[1];assert.equal(local(last.dueAt),'2030-03-14 23:00','La franja pulsada manda');assert.equal(local(last.endAt),'2030-03-15 00:00');
+calendar();w.__voice('Yoga','2030-03-14');
+assert.equal($('[data-quick-type="event"]').getAttribute('aria-pressed'),'true','En el calendario lo dictado es una cita');
+$('[data-quick-edit="title"]').click();$('#quickTitle').value='Yoga suave';$('#quickTitle').dispatchEvent(new w.Event('input'));
+$('#quickAddVoice').click();w.NexoUI.onManagedVoiceSegment('con Ana');w.NexoUI.onManagedVoiceStopped();
+v=values();assert.equal(v.title,'Yoga suave','Dictar más no pierde lo corregido');assert.equal(v.people,'Ana');assert.match(v.when,/14 mar/);
+$('#modalClose').click();
+
+// Agenda: el + abre el mismo panel.
+$('[data-panel="appointments"]').click();open();assert.equal($('#modalTitle').textContent,'Añadir a Nexo');$('#modalClose').click();
+assert(closed());
 assert.deepEqual(errors,[]);
-console.log('OK: panel «Añadir a Nexo» e Inicio');
+console.log('OK: panel «Añadir a Nexo» en Inicio, Calendario y Agenda');
 process.exit(0);
