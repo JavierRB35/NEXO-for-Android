@@ -107,6 +107,17 @@ assert.ok(!calls.includes('getFamilyStyleSearchIndex'),'Inicio no debe construir
 // Una respuesta nativa antigua/incompleta no puede dejar vacío el selector de transcripción.
 window.document.querySelector('#settingsBtn').dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
 assert.equal(window.__nexoTestState.screen,'more','Ajustes debe abrir la pantalla more');
+const openSettings=()=>[...window.document.querySelectorAll('.settings-accordion--open')].map(e=>e.dataset.settingsAccordion);
+const visibleBodies=()=>window.document.querySelectorAll('.settings-accordion__body:not(.hidden)').length;
+const clickOn=selector=>window.document.querySelector(selector).dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
+assert.deepEqual(openSettings(),[],'Ajustes se abre con todas las secciones contraídas');
+assert.equal(visibleBodies(),0,'Ninguna sección de Ajustes muestra su contenido al entrar');
+assert.equal(window.document.querySelectorAll('[data-settings-section][aria-expanded="true"]').length,0,'Ninguna sección se anuncia desplegada');
+clickOn('[data-settings-section="general"]');
+assert.deepEqual(openSettings(),['general'],'Al pulsar General se despliega solo esa sección');
+assert.equal(visibleBodies(),1);
+clickOn('[data-nav="today"]');clickOn('#settingsBtn');
+assert.deepEqual(openSettings(),[],'Al volver a entrar, Ajustes aparece de nuevo contraído');
 const transcriptionCards=window.document.querySelectorAll('#transcriptionQualitySettings .transcription-quality-card');
 assert.equal(transcriptionCards.length,3,'El selector de transcripción debe mostrar siempre Rápida, Alta y Máxima');
 assert.match(window.document.querySelector('#transcriptionQualitySettings')?.textContent||'',/Rápida/);

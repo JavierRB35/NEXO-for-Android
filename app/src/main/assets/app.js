@@ -4680,7 +4680,12 @@ function init(){
   $('#captureCategory').addEventListener('change',()=>{if(captureFieldLocked('alerts')||!$('#captureDate').value)return;state.captureAlerts=categoryDefaultAlerts($('#captureCategory').value);refreshCaptureAlertEditor();});
   setInterpretationStatus('idle','Interpretación local preparada');
   document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.nav==='notes')openPanel('notes',{root:true});else if(b.dataset.nav==='inbox')openPanel('inbox',{root:true});else if(b.dataset.nav==='calendar'){resetCalendarToToday();navigate('calendar',{root:true,scrollY:0});}else navigate(b.dataset.nav,{root:true});}));
-  $('#settingsBtn').addEventListener('click',()=>navigate('more'));
+  $('#settingsBtn').addEventListener('click',()=>{
+    // Ajustes se abre siempre con todas las secciones contraídas y desde arriba.
+    // Volver con «atrás» desde Historial o Copia conserva la sección abierta.
+    toggleSettingsAccordion('');
+    navigate('more',{scrollY:0});
+  });
   $('#shareNexoApp')?.addEventListener('click',shareNexoApp);
   $('#headerWeatherBtn')?.addEventListener('click',()=>NexoNative.openHeaderWeather());
   $('#weatherLocationMode')?.addEventListener('change',e=>{
