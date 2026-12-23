@@ -55,9 +55,6 @@
 .nx-week-item__time.is-overdue{color:var(--nx-danger)}
 
 /* Alta rápida de calendario: inicio y fin en la misma fila, sin desplazar. */
-.calendar-quick-times{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.calendar-quick-times label{min-width:0}
-.calendar-quick-times input{width:100%;min-width:0}
 
 /* 3.8.1 · Medicación que no se puede omitir */
 .med-no-skip{display:inline-flex;align-items:center;align-self:center;gap:4px;margin-top:4px;padding:3px 9px;border-radius:999px;background:var(--nx-warn-soft);color:var(--nx-warn);font-size:.75rem;font-weight:700;white-space:nowrap}
@@ -359,7 +356,7 @@ body .floating-actions .fab {border-radius:18px;box-shadow:var(--nx-shadow-float
   .search-history-toggle,.mini-stat,.weather-place-choice,.multi-time-row input[type=time],
   .recording-player-row,.list-card,.note-reader-text,.about-version-row>span,.family-sync-badge,.inbox-capture-card,
   .vehicle-select-line select,.vehicle-card,.vehicle-stat,.vehicle-service-row,.vehicle-panel-head,
-  .calendar-icon-guide,.settings-card:not(.settings-card--embedded),.calendar-quick-create,
+  .calendar-icon-guide,.settings-card:not(.settings-card--embedded),
   .calendar-agenda-item,.calendar-week-date,.date-wrap,#captureAlertsSection,#captureDetails) {
   background:var(--nx-surface);border-color:var(--nx-line);color:var(--nx-text);
 }
@@ -398,9 +395,21 @@ body .floating-actions .fab {border-radius:18px;box-shadow:var(--nx-shadow-float
 :root[data-nexo-theme="noche"] body :is(.about-catalog-group,.lists-empty,.books-stats,.med-module-note,
   .backup-card,.journal-prompt,.vehicle-card,.linked-resource-row) :is(p,small) {color:var(--nx-text-2)}
 .calendar-day .day-heading {gap:1px;max-width:100%}
+/* Aviso de Inbox: «.nav-item>span» le daba letra de 20 px y salía ovalado y cortado. */
+.bottom-nav .nav-item>.inbox-nav-badge {
+  display:grid;place-items:center;box-sizing:border-box;min-width:19px;height:19px;padding:0 4px;
+  border-radius:10px;font-size:.625rem;line-height:1;
+}
+.bottom-nav .nav-item>.inbox-nav-badge.hidden {display:none}
 .calendar-day .day-total {color:var(--nx-text-2);font-size:min(.6875rem,11px)}
-@media(max-width:360px) {
-  .calendar-day .day-heading .day-number {min-width:20px;width:20px;height:20px;font-size:12px}
+/* Círculo del día: un único lado para ancho y alto. Las capas anteriores fijaban mínimos
+   distintos y en móviles estrechos (o con letra ampliada) salía ovalado. */
+#calendarMonthRegion .calendar-day .day-heading .day-number {
+  --day-circle:24px;
+  box-sizing:border-box;flex:0 0 var(--day-circle);display:grid;place-items:center;
+  width:var(--day-circle);min-width:var(--day-circle);max-width:var(--day-circle);
+  height:var(--day-circle);min-height:var(--day-circle);max-height:var(--day-circle);
+  padding:0;border-radius:50%;font-size:min(.8125rem,14px);line-height:1.2;
 }
 :root[data-nexo-theme="noche"] body :is(.books-stats-grid>span,.person-editor-preview,
   .quick-list-preset,.pill.category-pill,.document-card__pill,.vehicle-summary-icon,
@@ -501,3 +510,10 @@ body .floating-actions .fab {border-radius:18px;box-shadow:var(--nx-shadow-float
 :root[data-nexo-theme="noche"] body .note-save-status[data-state="dirty"] {
   color:var(--nx-warn);background:var(--nx-warn-soft);
 }
+
+/* Ajustes: filas compactas para ver todas las secciones sin desplazar. */
+.screen[data-screen="more"]>.screen-heading p{display:none}
+.screen[data-screen="more"] .settings-accordion-list{gap:4px}
+.screen[data-screen="more"] .settings-accordion__summary{min-height:50px;padding:5px 12px}
+.screen[data-screen="more"] .settings-accordion__icon{width:34px;height:34px}
+.screen[data-screen="more"] .settings-accordion__label{gap:0}

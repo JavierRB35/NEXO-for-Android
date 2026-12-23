@@ -25,7 +25,7 @@ assert "function categoryDefaultAlerts(category)" in js
 # Se aplican solo si no se pidió otro aviso y el usuario no tocó los avisos.
 assert "state.captureAlerts=$('#captureDate').value?categoryDefaultAlerts($('#captureCategory').value):[]" in js
 assert "if(captureFieldLocked('alerts')||!$('#captureDate').value)return;state.captureAlerts=categoryDefaultAlerts(" in js
-assert "reminderLeadMinutes:categoryDefaultAlerts(category)" in js  # alta rápida del calendario
+assert "categoryDefaultAlerts($('#captureCategory').value)" in js  # alta desde el panel: comportamiento en test-quick-add.mjs
 # Ajustes: editar, restablecer y guardar en el dispositivo.
 for token in ['id="categoryAlertDefaults"', 'id="categoryAlertReset"', 'data-settings-accordion="alerts"']:
     assert token in html, token

@@ -1694,7 +1694,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     /**
      * Autoguardado silencioso del Bloc de notas. Evita llenar el historial con una
      * entrada por cada pausa al escribir. Solo toca título, cuerpo, origen manual
-     * del título y updated_at.
+     * del título, fijado, etiquetas y updated_at.
      */
     public boolean autosaveNote(JSONObject in) {
         long id = in.optLong("id", 0);
@@ -1705,7 +1705,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (in.has("title")) v.put("title", nonBlank(in.optString("title"), current.optString("title", "Nota rápida")));
         if (in.has("body")) v.put("body", in.optString("body", ""));
         if (in.has("noteTitleManual")) v.put("note_title_manual", in.optBoolean("noteTitleManual") ? 1 : 0);
-        v.put("updated_at", System.currentTimeMillis());
+        if (in.has("favorite")) v.put("favorite", in.optBoolean("favorite") ? 1 : 0);
+        if (in.has("tags")) v.put("tags", in.optString("tags", ""));
+        if (v.size() == 0) return false;
+        // Fijar o etiquetar no es editar: la nota conserva su sitio en el orden por fecha.
+        if (in.has("title") || in.has("body")) v.put("updated_at", System.currentTimeMillis());
         return getWritableDatabase().update("items", v, "id=? AND type='note' AND deleted_at=0", new String[]{String.valueOf(id)}) > 0;
     }
 

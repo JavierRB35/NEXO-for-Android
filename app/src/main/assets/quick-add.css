@@ -1,0 +1,33 @@
+/* Nexo · Panel «Añadir a Nexo». Solo tokens --nx-*. */
+.quick-add{display:grid;gap:14px}
+.quick-add-text{display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 16px;border:2px solid var(--nx-primary);border-radius:18px;background:var(--nx-surface)}
+#modalBody .quick-add-text textarea{flex:1;min-width:0;min-height:58px;margin:0;padding:8px 0;border:0;outline:0;box-shadow:none;resize:none;background:transparent;color:var(--nx-text);font:inherit;font-size:1.0625rem;line-height:1.4;field-sizing:content;max-height:32vh}
+.quick-add-text button{flex:none;width:46px;height:46px;display:grid;place-items:center;padding:0;border:0;border-radius:14px;background:var(--nx-primary);color:var(--nx-on-primary)}
+.quick-add-text button .ui-icon{width:21px;height:21px}
+.quick-add-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--nx-surface-2)}
+.quick-add-types button{min-height:44px;padding:0 6px;border:0;border-radius:13px;background:transparent;color:var(--nx-text-2);font-size:.9375rem;font-weight:600}
+.quick-add-types button[aria-pressed="true"]{background:var(--nx-surface);color:var(--nx-primary);box-shadow:var(--nx-shadow)}
+#quickAddFields{display:grid;gap:8px}
+#quickAddFields h3{margin:0 4px;color:var(--nx-text-2);font-size:.875rem;font-weight:600;letter-spacing:0}
+.quick-add-hint{margin:0 4px;color:var(--nx-text-2);font-size:.9375rem;line-height:1.5}
+.quick-add-rows{overflow:hidden;border:1px solid var(--nx-line);border-radius:18px;background:var(--nx-surface)}
+.quick-add-row+.quick-add-row{border-top:1px solid var(--nx-line)}
+.quick-add-row>button{display:flex;align-items:center;gap:13px;width:100%;min-height:54px;padding:7px 16px;border:0;background:transparent;color:var(--nx-text);text-align:left}
+.quick-add-row>button:active{background:var(--nx-surface-2)}
+.quick-add-row>button>.ui-icon{width:20px;height:20px;flex:none;color:var(--nx-primary)}
+.quick-add-row>button>span{flex:1;min-width:0;display:grid;gap:1px}
+.quick-add-row small{color:var(--nx-text-2);font-size:.8125rem}
+.quick-add-row strong{overflow-wrap:anywhere;font-size:.9688rem;font-weight:600;line-height:1.3}
+.quick-add-row em{flex:none;color:var(--nx-primary);font-size:.8125rem;font-style:normal;font-weight:600}
+.quick-add-editor{display:grid;gap:10px;padding:2px 16px 14px}
+#modalBody .quick-add-editor label{display:grid;gap:5px;min-width:0;margin:0;color:var(--nx-text-2);font-size:.8125rem;font-weight:600}
+#modalBody .quick-add-editor :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:48px;margin:0;padding:0 12px;border:1px solid var(--nx-line-strong);border-radius:13px;background:var(--nx-surface);color:var(--nx-text);font:inherit;font-size:1rem;font-weight:400}
+#modalBody .quick-add-editor .quick-add-check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--nx-text);font-size:.9375rem}
+.quick-add-check input{width:22px;height:22px;margin:0;accent-color:var(--nx-primary)}
+.quick-add-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.quick-add-medication{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 16px;border:0;border-radius:16px;background:var(--nx-primary-soft);color:var(--nx-text);font-size:.9375rem;text-align:left}
+.quick-add-medication .ui-icon{width:20px;height:20px;flex:none;color:var(--nx-primary)}
+.quick-add-medication b{color:var(--nx-primary)}
+.quick-add-actions{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 0 2px;background:var(--nx-elevated);box-shadow:0 30px 0 var(--nx-elevated)}
+.quick-add-actions button{min-height:50px;margin:0;border-radius:16px}
+.quick-add-actions .nexo-unified-save{width:100%}

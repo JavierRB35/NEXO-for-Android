@@ -19,6 +19,6 @@ assert home.index('id="nxHomeToday"') < home.index('id="homeQuoteTitle"'), 'La f
 # Encabezados compactos y consistentes, con color de tokens (válidos en los tres temas).
 style=css[css.index('.nx-block__head h2{'):]
 style=style[:style.index('}')]
-for token in ('font-size:.8125rem','font-weight:750','text-transform:uppercase','color:var(--nx-text-2)'):
+for token in ('font-size:.875rem','font-weight:600','color:var(--nx-text-2)'):
     assert token in style, f'Falta estilo de encabezado: {token}'
 print('OK: Inicio 3.8 con jerarquía fecha · foco · atención · agenda · próximos días')

@@ -62,7 +62,7 @@ assert 'id="nxHomeToday"' in home and home.index('id="nxHomeToday"') < home.inde
 
 # 8. Acciones compactas; Documentos replica editar/ver/descargar/eliminar de Nexo Familia.
 assert 'function recordIconAction' in js
-for token in ['data-note-share','data-note-delete','data-document-delete',
+for token in ['noteReaderShare','noteReaderDelete','data-document-delete',
               'placeDetailShare','placeDetailDelete','data-journal-share','data-journal-delete',
               'data-med-share','data-med-delete',
               'data-recording-share','data-recording-delete']:

@@ -42,7 +42,7 @@ const state = {
   calendarMonth:new Date(new Date().getFullYear(),new Date().getMonth(),1), calendarSelected:isoDateLocal(new Date()), calendarItems:[], calendarView:'month', calendarReturn:'more',
   capturePinnedDate:'', capturePinnedType:'', captureReturn:'today', voicePinnedDate:'', voicePinnedType:'', voiceBaseText:'',
   captureAlerts:[], captureSuggestedAlert:null, captureParticipantIds:[], todaySummaryExpanded:false, todaySummaryLines:[],
-  homeLastQuoteId:0, homeLastQuoteDate:'', calendarQuickOpen:false, calendarQuickDirty:false,
+  homeLastQuoteId:0, homeLastQuoteDate:'',
   journalFilter:'all', journalSearch:'', journalPick:null, journalEditor:null, quoteEditor:null, voiceMode:'capture', journalVoiceBase:'', journalVoiceKind:'', journalVoiceId:0, journalVoiceTitle:'', journalVoiceTitleManual:false, journalVoiceFavorite:false, journalVoiceRevisit:false, medicationVoiceBase:'', medicationEditor:null, medicationVoiceEditor:false,
   noteVoiceId:0, noteVoiceTitle:'', noteVoiceTitleManual:false, noteEditor:null,
   placeFilter:'all', placeTypeFilter:'all', placeSearch:'', places:[], placeEditor:null,
@@ -485,12 +485,15 @@ function updateFloatingActions(){
     panel==='quotes'?'Nueva frase':
     panel==='medications'?'Nuevo medicamento':
     panel==='places'?'Nuevo lugar':
-    panel==='documents'?'Guardar documento':'Añadir evento';
+    panel==='documents'?'Guardar documento':
+    state.screen==='today'?'Añade una cita, tarea o nota':'Añadir evento';
 
   voice.classList.remove('is-recording');
   voice.setAttribute('aria-label',voiceLabel);voice.setAttribute('title',voiceLabel);
   add.setAttribute('aria-label',addLabel);add.setAttribute('title',addLabel);
   voice.classList.toggle('hidden',!voiceVisible);add.classList.toggle('hidden',!addVisible);
+  // En Notas y en Inicio los dos botones forman una barra: añadir + dictado.
+  $('#floatingActions')?.classList.toggle('floating-actions--bar',(panel==='notes'||state.screen==='today')&&voiceVisible&&addVisible);
 }
 function appointmentsWindowDateIso(){
   if(!(state.screen==='panel'&&state.lastPanel==='appointments'))return '';
@@ -508,11 +511,7 @@ function startAgendaVoice(){
 }
 function applyAgendaVoice(text){
   const value=String(text||'').trim();if(!value)return;
-  prepareQuickNoteForType('event',appointmentsWindowDateIso());
-  $('#captureText').value=value;
-  setInterpretationStatus('working','Voz transcrita · interpretando como cita…');
-  analyzeCapture({immediate:true});
-  toast('Cita preparada. Revisa fecha, hora y avisos antes de guardar.');
+  window.NexoQuickAdd.open({text:value,date:appointmentsWindowDateIso(),agenda:true});
 }
 
 
@@ -528,11 +527,12 @@ function runEventAddFab(){
   if(state.screen==='panel'&&state.lastPanel==='places'){openPlaceEditor();return;}
   if(state.screen==='panel'&&state.lastPanel==='documents'){openDocumentEditor();return;}
   if(state.screen==='panel'&&state.lastPanel==='appointments'){
-    prepareQuickNoteForType('event',appointmentsWindowDateIso());
+    window.NexoQuickAdd.open({date:appointmentsWindowDateIso(),agenda:true});
     return;
   }
   const today=isoDateLocal(new Date());
   if(state.screen==='calendar'){openCalendarQuickCreate(state.calendarSelected||today);return;}
+  if(state.screen==='today'){window.NexoQuickAdd.open();return;}
   prepareQuickNoteForType('event',today);
 }
 function startListVoiceFor(listId){
@@ -561,11 +561,7 @@ function startAppointmentVoice(date=''){
 }
 function applyAppointmentVoice(text,date=''){
   const spoken=String(text||'').trim();if(!spoken)return;
-  prepareQuickNoteForType('event',String(date||''));
-  $('#captureText').value=spoken;
-  setInterpretationStatus('working','Voz transcrita · interpretando la cita…');
-  analyzeCapture({immediate:true});
-  toast('Revisa la cita antes de guardarla.');
+  window.NexoQuickAdd.open({text:spoken,date:String(date||''),agenda:true});
 }
 function startSearchVoice(){
   startManagedDictation('search',{title:'BUSCAR EN NEXO',hint:'Di lo que quieres encontrar.'});
@@ -1206,37 +1202,21 @@ function noteSuggestedTitle(body){
   return words.join(' ').replace(/[.!?,;:]+$/,'').trim();
 }
 
-function noteSnippet(body){
-  const text=String(body||'').replace(/\s+/g,' ').trim();
-  return text.length>180?`${text.slice(0,177).trim()}…`:text;
-}
-
-function noteCard(n){
-  return `<article class="note-card">
-    <button type="button" class="note-card-open note-card-read" data-note-read="${Number(n.id)||0}" aria-label="Leer nota completa: ${escAttr(n.title||'Nota sin título')}">
-      <span class="note-card-head"><strong>${esc(n.title||'Nota sin título')}</strong><small>${esc(fmtDate(n.createdAt,true))}</small></span>
-      ${n.body?`<span class="note-card-preview">${esc(noteSnippet(n.body))}</span>`:''}
-      <span class="note-card-hint">Leer nota completa ${uiIcon('right')}</span>
-    </button>
-    <div class="record-card-actions">
-      ${recordIconAction('edit','Editar nota',`data-open-note="${n.id}"`)}
-      ${recordIconAction('share','Compartir nota',`data-note-share="${n.id}"`)}
-      ${recordIconAction('trash','Eliminar nota',`data-note-delete="${n.id}"`,'icon-action--danger')}
-    </div>
-  </article>`;
-}
 function openNoteReader(id){
   const note=parseNative(NexoNative.getItem(Number(id)),{});
   if(!note.id||note.type!=='note'){toast('La nota ya no existe.');refreshNotesSurface();return;}
+  const labels=window.NexoNotes.labelsOf(note);
   const initialSize=Math.max(16,Math.min(24,Number(state.noteReaderFontSize)||17));
   openModal('Leer nota',`<article class="note-reader">
     <header class="note-reader-heading">
       <h3 id="noteReaderTitle">${esc(note.title||'Nota sin título')}</h3>
-      <p>${esc(fmtDate(note.createdAt,true))}</p>
+      <p>Creada el ${esc(fmtDate(note.createdAt,true))}</p>
+      <button id="noteReaderLabels" class="note-reader-labels" type="button">${labels.length?esc(labels.join(', ')):'Añadir etiquetas'} ${uiIcon('edit')}</button>
     </header>
     <div class="note-reader-toolbar">
       <button id="noteReaderEdit" class="primary-button" type="button">${uiIcon('edit')} Editar</button>
       <button id="noteReaderShare" class="secondary-button" type="button">${uiIcon('share')} Compartir</button>
+      <button id="noteReaderPin" class="icon-action" type="button" aria-pressed="${!!note.favorite}" title="${note.favorite?'Quitar de fijadas':'Fijar arriba'}" aria-label="${note.favorite?'Quitar de fijadas':'Fijar arriba'}">${uiIcon('pushpin')}</button>
       <button id="noteReaderDelete" class="icon-action icon-action--danger" type="button" title="Eliminar nota" aria-label="Eliminar nota">${uiIcon('trash')}</button>
       <div class="note-reader-font-controls" role="group" aria-label="Tamaño del texto">
         <button id="noteReaderFontDown" type="button" aria-label="Reducir letra" title="Reducir letra">A−</button>
@@ -1252,6 +1232,12 @@ function openNoteReader(id){
   $('#noteReaderEdit').addEventListener('click',()=>openNoteComposer(Number(note.id)));
   $('#noteReaderShare').addEventListener('click',()=>NexoNative.shareNexoItem(Number(note.id),0,false));
   $('#noteReaderDelete').addEventListener('click',()=>confirmDeleteItem(note));
+  $('#noteReaderPin').addEventListener('click',()=>{
+    if(!window.NexoNotes.setPinned(note.id,!note.favorite)){toast('No se pudo cambiar la nota.');return;}
+    toast(note.favorite?'Nota quitada de fijadas':'Nota fijada arriba');
+    refreshNotesSurface();openNoteReader(note.id);
+  });
+  $('#noteReaderLabels').addEventListener('click',()=>window.NexoNotes.editLabels(note,()=>{refreshNotesSurface();openNoteReader(note.id);}));
   const changeSize=step=>{
     const body=$('#noteReaderText');if(!body)return;
     const size=Math.max(16,Math.min(24,(Number(state.noteReaderFontSize)||17)+step));
@@ -1264,13 +1250,6 @@ function openNoteReader(id){
   $('#noteReaderFontUp').addEventListener('click',()=>changeSize(1));
   $('#noteReaderFontDown').disabled=initialSize===16;
   $('#noteReaderFontUp').disabled=initialSize===24;
-}
-
-function bindNoteButtons(root=document){
-  root.querySelectorAll('[data-note-read]').forEach(b=>b.addEventListener('click',()=>openNoteReader(Number(b.dataset.noteRead))));
-  root.querySelectorAll('[data-open-note]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openNoteComposer(Number(b.dataset.openNote));}));
-  root.querySelectorAll('[data-note-share]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();NexoNative.shareNexoItem(Number(b.dataset.noteShare),0,false);}));
-  root.querySelectorAll('[data-note-delete]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();deleteItemFromCard(Number(b.dataset.noteDelete));}));
 }
 
 function setNoteSaveStatus(text,kind='saved'){
@@ -1535,11 +1514,7 @@ function openNoteComposer(id=0,prefill='',titlePrefill='',titleManualPrefill=fal
 
 function renderNotesPanel(){
   state.lastPanel='notes';
-  const rows=parseNative(NexoNative.getNotes(),[]);
-  $('#panelTitle').textContent='Notas';$('#panelSubtitle').textContent='Anotaciones locales · más recientes primero';
-  $('#panelAction').innerHTML='';
-  $('#panelContent').innerHTML=rows.length?`<div class="note-list">${rows.map(noteCard).join('')}</div>`:'<div class="empty-state">Todavía no tienes notas. Usa + para crear una o el micrófono para dictarla.</div>';
-  bindNoteButtons($('#panelContent'));
+  window.NexoNotes.render();
 }
 
 function recordingDuration(ms){
@@ -2319,25 +2294,7 @@ function prepareTimeGridAppointment(iso,startMinute,endMinute){
   if(!Number.isInteger(startMinute)||!Number.isInteger(endMinute)||
      startMinute<0||endMinute>1440||endMinute-startMinute!==60)return;
   if(state.screen!=='calendar'&&!(state.screen==='today'&&state.homeTimelineVisible))return;
-  if(state.screen==='calendar'&&typeof window!=='undefined'&&window.NexoCalendarViews){openCalendarQuickCreate(iso,startMinute,endMinute);return;}
-  prepareQuickNoteForType('event',iso);
-  if(state.screen!=='save')return;
-  const localDate=new Date(iso+'T12:00:00');
-  if(Number.isNaN(localDate.getTime()))return;
-  const nextDay=endMinute===1440;
-  if(nextDay)localDate.setDate(localDate.getDate()+1);
-  const format=minute=>String(Math.floor(minute/60)%24).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
-  $('#captureDate').value=iso;
-  $('#captureEndDate').value=nextDay?isoDateLocal(localDate):iso;
-  $('#captureAllDay').checked=false;
-  $('#captureTime').value=format(startMinute);
-  $('#captureEndTime').value=format(endMinute);
-  markCaptureManual('dateTime'); // El dictado posterior no reemplaza el horario elegido.
-  syncCaptureAllDay(false);
-  refreshCaptureAlertEditor();
-  $('#captureSubtitle').textContent='Horario seleccionado: '+format(startMinute)+' – '+format(endMinute)+
-    (nextDay?' del día siguiente':'')+'. Completa el título y guarda cuando quieras.';
-  setTimeout(()=>{if(state.screen==='save')$('#captureTitle')?.focus();},100);
+  openCalendarQuickCreate(iso,startMinute,endMinute);
 }
 
 function startVoiceCapture(pinnedDate='',pinnedType='') { state.voiceMode='capture'; const existing=(!pinnedDate&&state.screen==='save')?($('#captureText')?.value.trim()||''):''; state.voiceBaseText=existing;state.voicePinnedDate=pinnedDate||'';state.voicePinnedType=pinnedType||state.capturePinnedType||'event';navigate('save'); if(pinnedDate){state.capturePinnedDate=pinnedDate;state.capturePinnedType=pinnedType||'';state.captureReturn='today';clearCapture(true);state.voiceBaseText='';$('#captureDate').value=pinnedDate;$('#captureEndDate').value=pinnedDate;if(pinnedType)$('#captureType').value=pinnedType;refreshCaptureAlertEditor();} setInterpretationStatus('listening','Escuchando… puedes hacer una pausa corta'); NexoNative.startVoiceInput(); }
@@ -2352,6 +2309,8 @@ function localCaptureAnalysis(fallback=false){
   // vencimiento propuesto por Inbox conserva su tipo al reanalizar.
   const local=parseNative(pinned==='event'?NexoNative.classifyAppointment(text):NexoNative.classify(text),{});
   if(appointment)local.type=pinned;
+  // «Dentista a las 10» en un día elegido es ese día, no el próximo en que sean las 10.
+  if(state.capturePinnedDate&&/^día inferido/.test(local.temporalSource||'')){local.dueDate=state.capturePinnedDate;local.dueEndDate='';}
   state.classification=local;
   renderClassification(local,true);
   const message=fallback?'Datos extraídos localmente. Revisa la cita.':
@@ -2512,7 +2471,8 @@ function saveCapture() {
   commitCapture();
 }
 
-function commitCapture() {
+/** onSaved: el panel «Añadir a Nexo» guarda sin cambiar de pantalla. */
+function commitCapture({onSaved}={}) {
   clearTimeout(state.pendingSaveTimer); state.pendingSave=false;
   const text=$('#captureText').value.trim();
   const type=captureReviewType(),appointment=isAppointmentType(type);
@@ -2566,7 +2526,7 @@ function commitCapture() {
     const avisos=alerts.length?` · ${alerts.length} aviso${alerts.length===1?'':'s'}`:'';
     const updated=!!state.calendarUpdateItemId;
     toast(updated?'Actualizado desde Calendar':(conflicts.length?`Guardado${avisos} · ya había ${conflicts.length} elemento${conflicts.length===1?'':'s'} a esa hora`:`Guardado en Nexo${avisos}`));
-    clearCapture();navigateBack();
+    clearCapture();if(onSaved)onSaved();else navigateBack();
   }
   else toast(res.error||'No se pudo guardar.');
 }
@@ -3139,7 +3099,7 @@ function openPanel(panel,options={}){
     backup:['Copia de seguridad','Datos y adjuntos · audios por separado'],medications:['Medicamentos','Tratamientos, próximas tomas e historial'],
     journal:['Cuaderno','Pensamientos y reflexiones personales · fuera del calendario'],
     quotes:['Frases','Citas textuales, autores y referencias · fuera del calendario'],
-    notes:['Notas','Anotaciones locales · más recientes primero'],recordings:['Grabaciones','Audio local · reuniones y conversaciones autorizadas'],
+    notes:['Notas',''],recordings:['Grabaciones','Audio local · reuniones y conversaciones autorizadas'],
     books:['Libros','Tu biblioteca personal · leídos, empezados y pendientes'],
     media:['Películas y series','Tu filmoteca personal · vistas, viendo y pendientes'],
     vehicles:['Mis vehículos','Mantenimiento e historial de uno o varios coches']
@@ -3148,6 +3108,7 @@ function openPanel(panel,options={}){
   // Una pestaña raíz (Notas, Inbox) no tiene «atrás»: la barra inferior ya indica dónde estás.
   $('#panelBack')?.classList.toggle('hidden',!!options.root);
   $('#panelBack')?.parentElement?.classList.toggle('panel-header--root',!!options.root);
+  $('#panelBack')?.parentElement?.classList.toggle('panel-header--notes',panel==='notes');
   if(panel==='appointments')renderAppointmentsPanel();
   else if(panel==='lists') renderListsPanel();
   else if(panel==='inbox') renderInboxPanel();
@@ -3155,7 +3116,7 @@ function openPanel(panel,options={}){
   else if(panel==='backup') renderBackupPanel();
   else if(panel==='medications') renderMedicationsPanel();
   else if(panel==='journal'||panel==='quotes') renderJournalPanel();
-  else if(panel==='notes') renderNotesPanel();
+  else if(panel==='notes'){window.NexoNotes.reset();renderNotesPanel();}
   else if(panel==='books') window.NexoBooks.render();
   else if(panel==='media') window.NexoMedia.render();
   else if(panel==='recordings') renderRecordingsPanel();
@@ -3985,11 +3946,10 @@ function closeModal(force=false){
   // literal true puede saltarse las protecciones de cierre.
   const forced=force===true;
   if(!forced&&window.NexoBooks?.preventClose?.())return false;
+  if(!forced&&window.NexoQuickAdd?.preventClose())return false;
   window.NexoVehicles?.onModalClose?.();
   if(!forced&&window.NexoMedia?.preventClose?.())return false;
   if(!forced&&guardPlaceEditorClose())return false;
-  if(!forced&&state.calendarQuickOpen&&state.calendarQuickDirty&&!window.confirm('Hay cambios sin guardar. ¿Descartar la nueva cita o tarea?'))return false;
-  state.calendarQuickOpen=false;state.calendarQuickDirty=false;
   const noteWasOpen=!!state.noteEditor;
   if(noteWasOpen&&!forced&&noteHasUnsavedChanges()){showNoteUnsavedGuard();return false;}
 
@@ -4088,6 +4048,7 @@ function finalizeManagedDictation(){
   const appointmentDate=state.voicePinnedDate;
   const journalKind=state.journalVoiceKind,journalId=state.journalVoiceId,journalTitle=state.journalVoiceTitle,journalTitleManual=state.journalVoiceTitleManual,journalFavorite=state.journalVoiceFavorite,journalRevisit=state.journalVoiceRevisit;
   resetManagedVoice();state.noteVoiceId=0;state.noteVoiceTitle='';state.noteVoiceTitleManual=false;state.voicePinnedDate='';state.voicePinnedType='';
+  if(target==='quick-add'){window.NexoQuickAdd.resume(text);if(!text)toast('No he podido recoger ninguna frase. Inténtalo de nuevo.');return;}
   if(!text){toast('No he podido recoger ninguna frase. Inténtalo de nuevo.');return;}
   if(target==='universal')routeUniversalVoice(text);
   else if(target==='appointment')applyAppointmentVoice(text,appointmentDate);
@@ -4134,6 +4095,7 @@ function routeUniversalVoice(text){
   if(route.intent==='medication'){openMedicationComposer(raw);return;}
   if(route.intent==='shopping'){const id=getShoppingListId();handleListVoice(raw,id,true);return;}
   if(route.intent==='parking'){openParkingModal(raw);return;}
+  if(state.screen==='today'){window.NexoQuickAdd.open({text:raw});return;}
   prepareUniversalCapture(raw);
 }
 
@@ -4472,6 +4434,7 @@ window.NexoUI={
   onVoiceTranscribed(text){
     const spoken=String(text||'').trim(),managedBase=managedVoiceFullText(true);
     $('#voiceOverlay').classList.add('hidden');
+    if(state.voiceMode==='quick-add'){const combined=mergeVoiceSegments([managedBase,spoken]);resetManagedVoice();window.NexoQuickAdd.resume(combined);return;}
     if(state.voiceMode==='universal'){const combined=[managedBase,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();resetManagedVoice();routeUniversalVoice(combined);return;}
     if(state.voiceMode==='capture-edit'){const combined=[managedBase,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();resetManagedVoice();applyCaptureVoiceText(combined);return;}
     if(state.voiceMode==='agenda'){const combined=[managedBase,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();resetManagedVoice();applyAgendaVoice(combined);return;}
@@ -4490,8 +4453,10 @@ window.NexoUI={
     if(state.voiceMode==='document-editor'){const combined=[managedBase,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();resetManagedVoice();applyDocumentEditorVoice(combined);return;}
     const pinned=state.voicePinnedDate,type=state.voicePinnedType,base=state.voiceBaseText||'';navigate('save');if(pinned){state.capturePinnedDate=pinned;state.capturePinnedType=type||'';state.captureReturn='today';clearCapture(true);$('#captureDate').value=pinned;if(type)$('#captureType').value=type;refreshCaptureAlertEditor();}else if(!base) clearCapture();state.voicePinnedDate='';state.voicePinnedType='';state.voiceBaseText='';const combined=[base,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();$('#captureText').value=combined;setInterpretationStatus('working',base?'Dictado añadido · interpretando localmente…':'Voz transcrita · interpretando localmente…');analyzeCapture({immediate:true});toast('Voz transcrita. Revisa lo que Nexo ha entendido.');},
   onVoiceError(msg){
+    const restoreQuickAdd=state.voiceMode==='quick-add',quickAddText=managedVoiceFullText(true);
     const restoreNote=state.voiceMode==='note',noteId=state.noteVoiceId,noteTitle=state.noteVoiceTitle,noteTitleManual=state.noteVoiceTitleManual,noteBody=state.managedVoiceBase;
     $('#voiceOverlay').classList.add('hidden');state.voiceMode='capture';state.journalVoiceBase='';state.journalVoiceKind='';state.medicationVoiceBase='';state.medicationVoiceEditor=false;state.noteVoiceId=0;state.noteVoiceTitle='';state.noteVoiceTitleManual=false;state.voicePinnedDate='';state.voicePinnedType='';state.voiceBaseText='';setInterpretationStatus('idle','Interpretación local preparada');
+    if(restoreQuickAdd)window.NexoQuickAdd.resume(quickAddText);
     if(restoreNote)openNoteComposer(noteId,noteBody,noteTitle,noteTitleManual);
     toast(msg);
   },
@@ -4501,8 +4466,10 @@ window.NexoUI={
   onManagedVoiceSegment(text){const value=String(text||'').trim();if(value&&state.managedVoiceSegments[state.managedVoiceSegments.length-1]!==value)state.managedVoiceSegments.push(value);state.managedVoicePartial='';updateManagedVoiceTranscript();},
   onManagedVoiceStopped(){finalizeManagedDictation();},
   onManagedVoiceError(msg){
+    const restoreQuickAdd=state.voiceMode==='quick-add',quickAddText=managedVoiceFullText(true);
     const restoreNote=state.voiceMode==='note',noteId=state.noteVoiceId,noteTitle=state.noteVoiceTitle,noteTitleManual=state.noteVoiceTitleManual,noteBody=state.managedVoiceBase;
     $('#voiceOverlay').classList.add('hidden');resetManagedVoice();state.medicationVoiceEditor=false;state.noteVoiceId=0;state.noteVoiceTitle='';state.noteVoiceTitleManual=false;
+    if(restoreQuickAdd)window.NexoQuickAdd.resume(quickAddText);
     if(restoreNote)openNoteComposer(noteId,noteBody,noteTitle,noteTitleManual);
     toast(msg||'No se pudo continuar el dictado.');
   },
@@ -4680,7 +4647,12 @@ function init(){
   $('#captureCategory').addEventListener('change',()=>{if(captureFieldLocked('alerts')||!$('#captureDate').value)return;state.captureAlerts=categoryDefaultAlerts($('#captureCategory').value);refreshCaptureAlertEditor();});
   setInterpretationStatus('idle','Interpretación local preparada');
   document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.nav==='notes')openPanel('notes',{root:true});else if(b.dataset.nav==='inbox')openPanel('inbox',{root:true});else if(b.dataset.nav==='calendar'){resetCalendarToToday();navigate('calendar',{root:true,scrollY:0});}else navigate(b.dataset.nav,{root:true});}));
-  $('#settingsBtn').addEventListener('click',()=>navigate('more'));
+  $('#settingsBtn').addEventListener('click',()=>{
+    // Ajustes se abre siempre con todas las secciones contraídas y desde arriba.
+    // Volver con «atrás» desde Historial o Copia conserva la sección abierta.
+    toggleSettingsAccordion('');
+    navigate('more',{scrollY:0});
+  });
   $('#shareNexoApp')?.addEventListener('click',shareNexoApp);
   $('#headerWeatherBtn')?.addEventListener('click',()=>NexoNative.openHeaderWeather());
   $('#weatherLocationMode')?.addEventListener('change',e=>{
@@ -4883,100 +4855,9 @@ function syncCaptureAllDay(userChange=false){
   }
   if(userChange)markCaptureManual('dateTime');
 }
-/* Editor compacto: escribe únicamente mediante el servicio nativo existente. */
+/** Panel «Añadir a Nexo» con el día, y la franja si se ha pulsado una, ya puestos. */
 function openCalendarQuickCreate(date=state.calendarSelected||isoDateLocal(new Date()),startMinute=null,endMinute=null){
-  if(state.screen!=='calendar'){prepareQuickNoteForType('event',date);return;}
-  const iso=/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))?date:isoDateLocal(new Date());
-  const hhmm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-  const prefilled=Number.isInteger(startMinute)&&startMinute>=0&&startMinute<1440;
-  // Hoy propone la siguiente hora en punto (nunca una hora ya pasada); otros días, las 09:00.
-  const nowDate=new Date(),nextHour=Math.min(23,nowDate.getHours()+1)*60;
-  const defaultStart=iso===isoDateLocal(nowDate)&&nextHour>9*60?nextHour:9*60;
-  const hour=prefilled?hhmm(startMinute):hhmm(defaultStart);
-  const last=prefilled&&Number.isInteger(endMinute)?hhmm(endMinute):hhmm(Math.min(defaultStart+60,23*60+59));
-  openModal('Añadir al calendario','<div class="calendar-quick-create">'+
-    '<div class="calendar-quick-choice"><button type="button" data-quick-type="event" class="active">Evento</button><button type="button" data-quick-type="task">Tarea</button></div>'+
-    '<label>Título<input id="calendarQuickTitle" type="text" maxlength="180" placeholder="¿Qué necesitas planificar?" autocomplete="off"></label>'+
-    '<label>Fecha<input id="calendarQuickDate" type="date" value="'+escAttr(iso)+'"></label>'+
-    '<div class="calendar-quick-times">'+
-    '<label id="calendarQuickTimed"><span>Inicio</span><input id="calendarQuickStart" type="time" value="'+hour+'"></label>'+
-    '<label id="calendarQuickEndLabel"><span>Fin</span><input id="calendarQuickEnd" type="time" value="'+last+'"></label>'+
-    '</div>'+
-    '<label class="calendar-quick-check"><input id="calendarQuickNoTime" type="checkbox"><span>Sin hora / todo el día</span></label>'+
-    '<div class="calendar-quick-buttons"><button type="button" id="calendarQuickAdvanced" class="secondary-button">Más opciones</button><button type="button" id="calendarQuickSave" class="primary-button">Guardar</button></div>'+
-    '</div>');
-  state.calendarQuickOpen=true;
-  state.calendarQuickDirty=false;
-  const title=$('#calendarQuickTitle'),start=$('#calendarQuickStart'),end=$('#calendarQuickEnd'),noTime=$('#calendarQuickNoTime');
-  let type='event';
-  const refresh=()=>{
-    document.querySelectorAll('.calendar-quick-choice button').forEach(btn=>{
-      const selected=btn.dataset.quickType===type;
-      btn.classList.toggle('active',selected);
-      btn.setAttribute('aria-pressed',String(selected));
-    });
-    const hidden=!!noTime.checked;
-    $('#calendarQuickTimed').classList.toggle('hidden',hidden);
-    $('#calendarQuickEndLabel').classList.toggle('hidden',hidden||type==='task');
-    $('#calendarQuickNoTime').nextElementSibling.textContent=type==='task'?'Tarea sin hora':'Todo el día';
-  };
-  noTime.checked=!prefilled&&false;
-  document.querySelectorAll('.calendar-quick-choice button').forEach(btn=>btn.addEventListener('click',()=>{
-    if(type===btn.dataset.quickType)return;
-    type=btn.dataset.quickType;
-    noTime.checked=type==='task';
-    state.calendarQuickDirty=true;
-    refresh();
-  }));
-  document.getElementById('modalBody').querySelectorAll('input').forEach(input=>input.addEventListener('input',()=>{state.calendarQuickDirty=true;}));
-  noTime.addEventListener('change',refresh);
-  refresh();
-  $('#calendarQuickAdvanced').addEventListener('click',()=>{
-    const chosen=$('#calendarQuickDate').value,typed=title.value.trim(),time=start.value,finish=end.value,withoutTime=noTime.checked;
-    state.calendarQuickDirty=false;closeModal(true);
-    prepareQuickNoteForType(type,chosen);
-    if(state.screen!=='save')return;
-    $('#captureTitle').value=typed;
-    $('#captureCategory').value=type==='task'?'Tarea / Recado':'Otro';
-    $('#captureAllDay').checked=withoutTime;
-    if(!withoutTime){$('#captureTime').value=time;$('#captureEndTime').value=finish;}
-    syncCaptureAllDay(false);
-    markCaptureManual('title','category','dateTime','type');
-  });
-  $('#calendarQuickSave').addEventListener('click',()=>{
-    const chosen=$('#calendarQuickDate').value,name=title.value.trim(),withoutTime=!!noTime.checked;
-    if(!name){toast('Escribe un título.');title.focus();return;}
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(chosen)||!Number.isFinite(dateOfCalendar(chosen))){toast('Selecciona una fecha válida.');return;}
-    const time=withoutTime?'':start.value;
-    const finish=withoutTime?'':type==='event'?end.value:'';
-    if(!withoutTime&&!/^\d{2}:\d{2}$/.test(time)){toast('Selecciona una hora válida.');return;}
-    if(type==='event'&&!withoutTime&&(!finish||finish===time)){toast('La hora de fin debe ser distinta a la inicial.');return;}
-    const dueAt=dateTimeToMsInZone(chosen,time,'Europe/Madrid');
-    const endDate=type==='event'&&!withoutTime&&finish<time?addIsoDays(chosen,1):chosen;
-    const endAt=type==='event'?eventEndFromFields(chosen,time,endDate,finish,withoutTime,'Europe/Madrid'):dueAt;
-    if(!Number.isFinite(dueAt)||dueAt<=0||!Number.isFinite(endAt)||endAt<dueAt){toast('Comprueba la fecha y la hora.');return;}
-    const guessed=categoryLabel(parseNative(NexoNative.classify(name),{}).category);
-    const category=CATEGORIES.includes(guessed)&&guessed!=='Otro'?guessed:(type==='task'?'Tarea / Recado':'Otro');
-    const payload={title:name,originalText:name,body:'',category,
-      type,appointmentCapture:type==='event',dueAt,endAt,hasTime:!withoutTime,allDay:type==='event'&&withoutTime,
-      durationMinutes:type==='event'?Math.max(0,Math.round((endAt-dueAt)/60000)):0,
-      timeZone:'Europe/Madrid',priority:1,recurrence:'none',recurrenceRule:'',recurrenceUntil:0,
-      reminderLeadMinutes:categoryDefaultAlerts(category),voiceEnabled:false,needsReview:false,status:'pending',source:'manual'};
-    const save=$('#calendarQuickSave');
-    save.disabled=true;
-    let response;
-    try{response=parseNative(NexoNative.saveCapture(JSON.stringify(payload)),{});}
-    catch(_){response={ok:false,error:'No se pudo guardar en Nexo.'};}
-    if(!response?.ok){save.disabled=false;toast(response?.error||'No se pudo guardar.');return;}
-    state.calendarQuickDirty=false;state.calendarQuickOpen=false;
-    closeModal(true);
-    state.calendarSelected=chosen;
-    const d=new Date(chosen+'T12:00:00');
-    state.calendarMonth=new Date(d.getFullYear(),d.getMonth(),1);
-    renderCalendar();
-    toast(type==='task'?'Tarea guardada':'Evento guardado');
-  });
-  setTimeout(()=>title.focus(),60);
+  window.NexoQuickAdd.open({date,start:startMinute,end:endMinute});
 }
 function dateOfCalendar(iso){return new Date(iso+'T12:00:00').getTime();}
 

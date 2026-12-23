@@ -1,3 +1,13 @@
+## Nexo 3.9.0 — Notas con índice, Inicio por prioridades y panel de añadir
+
+- **Notas**: índice de títulos al principio con enlace a cada nota, buscador, filtro por etiquetas, notas fijadas y listado compacto por fechas. Fijar o etiquetar no cambia la fecha de modificación.
+- **Inicio**: destaca lo que está en curso o lo siguiente, con «Ir» para abrir la ruta; *Pendiente de ti* reúne tomas y tareas vencidas; *Después* muestra solo lo que queda de hoy.
+- **Panel «Añadir a Nexo»**: una frase escrita o dictada para guardar una cita, una tarea o una nota. Cada dato se puede corregir antes de guardar y «Más opciones» abre el formulario completo. Se abre desde Inicio, Calendario (con el día o la franja elegidos) y Agenda, y sustituye al alta rápida del calendario.
+- **Corrección**: al elegir un día y decir solo la hora («Dentista a las 10»), la cita se guarda en el día elegido.
+- **Calendario**: los días marcados son círculos a cualquier ancho de pantalla.
+- **Ajustes**: todas las secciones se abren contraídas.
+- Misma base de datos (esquema 35), formato de copia, permisos y firma. Actualización opcional, versionCode 197.
+
 ## Nexo 3.8.4 — Preferencias de apariencia e icono
 
 Nexo recuerda el tema elegido al volver a abrir la app. El modo Noche mejora el contraste en formularios y ajustes. Las cabeceras de los editores tienen más espacio y el logo está centrado en el icono de inicio. Actualización opcional.

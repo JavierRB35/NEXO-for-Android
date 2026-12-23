@@ -153,8 +153,7 @@
     host.querySelectorAll('[data-calendar-date]').forEach(btn=>btn.addEventListener('click',()=>{state.calendarSelected=btn.dataset.calendarDate;setView('day');}));
     host.querySelectorAll('[data-calendar-add]').forEach(btn=>btn.addEventListener('click',()=>{
       state.calendarSelected=btn.dataset.calendarAdd;
-      if(typeof openCalendarQuickCreate==='function')openCalendarQuickCreate(btn.dataset.calendarAdd);
-      else prepareQuickNoteForType('event',btn.dataset.calendarAdd);
+      openCalendarQuickCreate(btn.dataset.calendarAdd);
     }));
     bindItems(host,items);
   }
