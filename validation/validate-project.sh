@@ -59,6 +59,11 @@ python validation/test-journal-seeds.py
 python validation/test-list-management.py
 python validation/test-nexoshare-intents.py
 python validation/test-notes-home.py
+node --check app/src/main/assets/notes-view.js
+python3 validation/test-notes-card-scroll.py
+python3 validation/test-contextual-fabs-notes.py
+node validation/test-notes-reading-ui.mjs
+node validation/test-notes-index.mjs
 python validation/test-medication-repeat-integration.py
 python validation/test-transcription-integration.py
 python validation/test-transcription-quality.py

@@ -4,12 +4,12 @@ import {JSDOM} from 'jsdom';
 
 const app=fs.readFileSync('app/src/main/assets/app.js','utf8');
 const css=fs.readFileSync('app/src/main/assets/styles.css','utf8');
-const start=app.indexOf('function noteSnippet(body){');
+const start=app.indexOf('function openNoteReader(id){');
 const end=app.indexOf('function setNoteSaveStatus(',start);
 assert(start>0&&end>start,'Encontrar sección de lectura de notas');
 const fragment=app.slice(start,end);
 
-const {window:w}=new JSDOM('<main id="notes"></main><h2 id="modalTitle"></h2><div id="modalBody"></div>',{
+const {window:w}=new JSDOM('<main id="notes"><h1 id="panelTitle"></h1><p id="panelSubtitle"></p><div id="panelAction"></div><div id="panelContent"></div></main><h2 id="modalTitle"></h2><div id="modalBody"></div>',{
   url:'https://nexo.local/',runScripts:'outside-only',pretendToBeVisual:true
 });
 const d=w.document;
@@ -18,7 +18,7 @@ const entries=[
   {id:12,type:'note',title:'Nota de prueba larga',body,createdAt:1700000000000},
   {id:13,type:'note',title:'Nota vacía',body:'',createdAt:1700001000000}
 ];
-const events={edit:[],share:[],delete:[],links:0,read:0,errors:[]};
+const events={edit:[],saved:[],share:[],delete:[],links:0,read:0,errors:[]};
 w.state={noteReaderFontSize:17};
 w.$=sel=>d.querySelector(sel);
 w.$$=sel=>[...d.querySelectorAll(sel)];
@@ -29,6 +29,8 @@ w.uiIcon=name=>'<svg data-icon="'+name+'"></svg>';
 w.recordIconAction=(icon,label,attrs='',extra='')=>'<button type="button" class="icon-action '+extra+'" '+attrs+' aria-label="'+label+'">'+w.uiIcon(icon)+'</button>';
 w.parseNative=(raw,fallback)=>{try{return JSON.parse(raw);}catch{return fallback;}};
 w.NexoNative={
+ getNotes:()=>JSON.stringify(entries),
+ autosaveNote:raw=>{const change=JSON.parse(raw);events.saved.push(change);Object.assign(entries.find(x=>x.id===change.id),change);return true;},
  getItem:id=>JSON.stringify(entries.find(x=>x.id===id)||{}),
  shareNexoItem:(id)=>events.share.push(id)
 };
@@ -38,16 +40,16 @@ w.confirmDeleteItem=n=>events.delete.push(n.id);
 w.deleteItemFromCard=id=>events.delete.push(Number(id));
 w.bindRelatedOwners=()=>{events.links++};
 w.relatedOwnersSectionHtml=()=>'<section id="noteRelated">Referencias a esta nota</section>';
-w.refreshNotesSurface=()=>{events.read++};
+w.refreshNotesSurface=()=>{events.read++;w.NexoNotes.render();};
 w.toast=msg=>events.errors.push(msg);
 
+w.localStorage.clear();
+w.eval(fs.readFileSync('app/src/main/assets/notes-view.js','utf8'));
 w.eval(fragment);
-d.querySelector('#notes').innerHTML=entries.map(w.noteCard).join('');
-w.bindNoteButtons(d.querySelector('#notes'));
-assert.equal(d.querySelectorAll('[data-note-read]').length,2,'Una zona táctil por tarjeta');
-assert.equal(d.querySelectorAll('[data-open-note]').length,2,'Lápiz separado');
-assert(d.querySelector('.note-card-preview').textContent.length<200,'El listado no despliega la nota completa');
-assert(!d.querySelector('.note-card-body'),'No usar scroll anidado en tarjetas');
+w.NexoNotes.render();
+assert.equal(d.querySelectorAll('.notes-row[data-note-read]').length,2,'Una zona táctil por nota');
+assert.equal(d.querySelectorAll('.notes-index-list [data-note-read]').length,2,'Cada nota tiene su enlace en el índice');
+assert(d.querySelector('.notes-row-text').textContent.length<200,'El listado no despliega la nota completa');
 assert(!d.querySelector('#notes').textContent.includes('Última línea de la nota.'),'La lista muestra resumen');
 
 d.querySelector('[data-note-read="12"]').click();
@@ -72,17 +74,21 @@ assert.deepEqual(events.delete,[12]);
 d.querySelector('#noteReaderEdit').click();
 assert.deepEqual(events.edit,[12]);
 
-// El lápiz de la tarjeta sigue editando; tocar el título solo abre lectura.
-d.querySelector('[data-open-note="13"]').click();
-assert.deepEqual(events.edit,[12,13]);
 d.querySelector('[data-note-read="13"]').click();
 assert(d.querySelector('#noteReaderText').textContent.includes('Nota sin anotación.'));
-d.querySelector('[data-note-share="13"]').click();
-assert.deepEqual(events.share,[12,13],'La tarjeta comparte la nota por Android');
-d.querySelector('[data-note-delete="13"]').click();
-assert.deepEqual(events.delete,[12,13]);
-d.querySelector('[data-note-share="13"]').click();
-assert.deepEqual(events.share,[12,13,13],'El botón compartir sigue funcionando sin Conecta');
+
+// Fijar y etiquetar desde el visor: solo cambia ese dato, nunca título ni texto.
+d.querySelector('#noteReaderPin').click();
+assert.deepEqual(events.saved.at(-1),{id:13,favorite:true});
+assert.equal(d.querySelector('#noteReaderPin').getAttribute('aria-pressed'),'true');
+assert.equal(d.querySelector('.notes-group h2').textContent,'Fijadas','Las fijadas van primero');
+d.querySelector('#noteReaderLabels').click();
+d.querySelector('#noteLabelNew').value='Casa, casa';
+d.querySelector('[data-label-add]').click();
+d.querySelector('#noteLabelsSheet form').dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:d.querySelector('#noteLabelsSheet [type=submit]')}));
+assert.deepEqual(events.saved.at(-1),{id:13,tags:'Casa'});
+assert(!d.querySelector('#noteLabelsSheet'));
+
 w.openNoteReader(999);
 assert.equal(events.errors.at(-1),'La nota ya no existe.');
 
@@ -94,4 +100,4 @@ assert(css.includes('overflow-y:auto'));
 assert(css.includes('white-space:pre-wrap'));
 assert(css.includes('user-select:text'));
 
-console.log('OK: tarjetas pulsables, lectura completa y desplazable, letra ajustable, edición/compartir/eliminar independientes.');
+console.log('OK: filas pulsables, índice, fijado y etiquetas, lectura completa y desplazable, letra ajustable, edición/compartir/eliminar independientes.');

@@ -491,6 +491,8 @@ function updateFloatingActions(){
   voice.setAttribute('aria-label',voiceLabel);voice.setAttribute('title',voiceLabel);
   add.setAttribute('aria-label',addLabel);add.setAttribute('title',addLabel);
   voice.classList.toggle('hidden',!voiceVisible);add.classList.toggle('hidden',!addVisible);
+  // En Notas los dos botones forman una barra «Nueva nota» + dictado.
+  $('#floatingActions')?.classList.toggle('floating-actions--notes',panel==='notes'&&voiceVisible&&addVisible);
 }
 function appointmentsWindowDateIso(){
   if(!(state.screen==='panel'&&state.lastPanel==='appointments'))return '';
@@ -1206,37 +1208,21 @@ function noteSuggestedTitle(body){
   return words.join(' ').replace(/[.!?,;:]+$/,'').trim();
 }
 
-function noteSnippet(body){
-  const text=String(body||'').replace(/\s+/g,' ').trim();
-  return text.length>180?`${text.slice(0,177).trim()}…`:text;
-}
-
-function noteCard(n){
-  return `<article class="note-card">
-    <button type="button" class="note-card-open note-card-read" data-note-read="${Number(n.id)||0}" aria-label="Leer nota completa: ${escAttr(n.title||'Nota sin título')}">
-      <span class="note-card-head"><strong>${esc(n.title||'Nota sin título')}</strong><small>${esc(fmtDate(n.createdAt,true))}</small></span>
-      ${n.body?`<span class="note-card-preview">${esc(noteSnippet(n.body))}</span>`:''}
-      <span class="note-card-hint">Leer nota completa ${uiIcon('right')}</span>
-    </button>
-    <div class="record-card-actions">
-      ${recordIconAction('edit','Editar nota',`data-open-note="${n.id}"`)}
-      ${recordIconAction('share','Compartir nota',`data-note-share="${n.id}"`)}
-      ${recordIconAction('trash','Eliminar nota',`data-note-delete="${n.id}"`,'icon-action--danger')}
-    </div>
-  </article>`;
-}
 function openNoteReader(id){
   const note=parseNative(NexoNative.getItem(Number(id)),{});
   if(!note.id||note.type!=='note'){toast('La nota ya no existe.');refreshNotesSurface();return;}
+  const labels=window.NexoNotes.labelsOf(note);
   const initialSize=Math.max(16,Math.min(24,Number(state.noteReaderFontSize)||17));
   openModal('Leer nota',`<article class="note-reader">
     <header class="note-reader-heading">
       <h3 id="noteReaderTitle">${esc(note.title||'Nota sin título')}</h3>
-      <p>${esc(fmtDate(note.createdAt,true))}</p>
+      <p>Creada el ${esc(fmtDate(note.createdAt,true))}</p>
+      <button id="noteReaderLabels" class="note-reader-labels" type="button">${labels.length?esc(labels.join(', ')):'Añadir etiquetas'} ${uiIcon('edit')}</button>
     </header>
     <div class="note-reader-toolbar">
       <button id="noteReaderEdit" class="primary-button" type="button">${uiIcon('edit')} Editar</button>
       <button id="noteReaderShare" class="secondary-button" type="button">${uiIcon('share')} Compartir</button>
+      <button id="noteReaderPin" class="icon-action" type="button" aria-pressed="${!!note.favorite}" title="${note.favorite?'Quitar de fijadas':'Fijar arriba'}" aria-label="${note.favorite?'Quitar de fijadas':'Fijar arriba'}">${uiIcon('pushpin')}</button>
       <button id="noteReaderDelete" class="icon-action icon-action--danger" type="button" title="Eliminar nota" aria-label="Eliminar nota">${uiIcon('trash')}</button>
       <div class="note-reader-font-controls" role="group" aria-label="Tamaño del texto">
         <button id="noteReaderFontDown" type="button" aria-label="Reducir letra" title="Reducir letra">A−</button>
@@ -1252,6 +1238,12 @@ function openNoteReader(id){
   $('#noteReaderEdit').addEventListener('click',()=>openNoteComposer(Number(note.id)));
   $('#noteReaderShare').addEventListener('click',()=>NexoNative.shareNexoItem(Number(note.id),0,false));
   $('#noteReaderDelete').addEventListener('click',()=>confirmDeleteItem(note));
+  $('#noteReaderPin').addEventListener('click',()=>{
+    if(!window.NexoNotes.setPinned(note.id,!note.favorite)){toast('No se pudo cambiar la nota.');return;}
+    toast(note.favorite?'Nota quitada de fijadas':'Nota fijada arriba');
+    refreshNotesSurface();openNoteReader(note.id);
+  });
+  $('#noteReaderLabels').addEventListener('click',()=>window.NexoNotes.editLabels(note,()=>{refreshNotesSurface();openNoteReader(note.id);}));
   const changeSize=step=>{
     const body=$('#noteReaderText');if(!body)return;
     const size=Math.max(16,Math.min(24,(Number(state.noteReaderFontSize)||17)+step));
@@ -1264,13 +1256,6 @@ function openNoteReader(id){
   $('#noteReaderFontUp').addEventListener('click',()=>changeSize(1));
   $('#noteReaderFontDown').disabled=initialSize===16;
   $('#noteReaderFontUp').disabled=initialSize===24;
-}
-
-function bindNoteButtons(root=document){
-  root.querySelectorAll('[data-note-read]').forEach(b=>b.addEventListener('click',()=>openNoteReader(Number(b.dataset.noteRead))));
-  root.querySelectorAll('[data-open-note]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openNoteComposer(Number(b.dataset.openNote));}));
-  root.querySelectorAll('[data-note-share]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();NexoNative.shareNexoItem(Number(b.dataset.noteShare),0,false);}));
-  root.querySelectorAll('[data-note-delete]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();deleteItemFromCard(Number(b.dataset.noteDelete));}));
 }
 
 function setNoteSaveStatus(text,kind='saved'){
@@ -1535,11 +1520,7 @@ function openNoteComposer(id=0,prefill='',titlePrefill='',titleManualPrefill=fal
 
 function renderNotesPanel(){
   state.lastPanel='notes';
-  const rows=parseNative(NexoNative.getNotes(),[]);
-  $('#panelTitle').textContent='Notas';$('#panelSubtitle').textContent='Anotaciones locales · más recientes primero';
-  $('#panelAction').innerHTML='';
-  $('#panelContent').innerHTML=rows.length?`<div class="note-list">${rows.map(noteCard).join('')}</div>`:'<div class="empty-state">Todavía no tienes notas. Usa + para crear una o el micrófono para dictarla.</div>';
-  bindNoteButtons($('#panelContent'));
+  window.NexoNotes.render();
 }
 
 function recordingDuration(ms){
@@ -3139,7 +3120,7 @@ function openPanel(panel,options={}){
     backup:['Copia de seguridad','Datos y adjuntos · audios por separado'],medications:['Medicamentos','Tratamientos, próximas tomas e historial'],
     journal:['Cuaderno','Pensamientos y reflexiones personales · fuera del calendario'],
     quotes:['Frases','Citas textuales, autores y referencias · fuera del calendario'],
-    notes:['Notas','Anotaciones locales · más recientes primero'],recordings:['Grabaciones','Audio local · reuniones y conversaciones autorizadas'],
+    notes:['Notas',''],recordings:['Grabaciones','Audio local · reuniones y conversaciones autorizadas'],
     books:['Libros','Tu biblioteca personal · leídos, empezados y pendientes'],
     media:['Películas y series','Tu filmoteca personal · vistas, viendo y pendientes'],
     vehicles:['Mis vehículos','Mantenimiento e historial de uno o varios coches']
@@ -3148,6 +3129,7 @@ function openPanel(panel,options={}){
   // Una pestaña raíz (Notas, Inbox) no tiene «atrás»: la barra inferior ya indica dónde estás.
   $('#panelBack')?.classList.toggle('hidden',!!options.root);
   $('#panelBack')?.parentElement?.classList.toggle('panel-header--root',!!options.root);
+  $('#panelBack')?.parentElement?.classList.toggle('panel-header--notes',panel==='notes');
   if(panel==='appointments')renderAppointmentsPanel();
   else if(panel==='lists') renderListsPanel();
   else if(panel==='inbox') renderInboxPanel();
@@ -3155,7 +3137,7 @@ function openPanel(panel,options={}){
   else if(panel==='backup') renderBackupPanel();
   else if(panel==='medications') renderMedicationsPanel();
   else if(panel==='journal'||panel==='quotes') renderJournalPanel();
-  else if(panel==='notes') renderNotesPanel();
+  else if(panel==='notes'){window.NexoNotes.reset();renderNotesPanel();}
   else if(panel==='books') window.NexoBooks.render();
   else if(panel==='media') window.NexoMedia.render();
   else if(panel==='recordings') renderRecordingsPanel();

@@ -3299,30 +3299,6 @@ body.startup-loading #app{visibility:hidden}
 }
 
 /* Nexo 3.7.33 · Vista de lectura de Notas: tarjetas breves y desplazamiento de la nota completa. */
-.note-list{gap:9px}
-.note-card{overflow:hidden}
-.note-card-open.note-card-read{
-  display:grid;gap:6px;min-height:0;width:100%;padding:13px 14px 7px;
-  padding-right:14px;text-align:left;cursor:pointer;border:0;border-radius:15px;
-  background:transparent;color:var(--text);touch-action:manipulation;
-}
-.note-card-open.note-card-read:active{background:var(--surface-soft)}
-.note-card-open.note-card-read:focus-visible{outline:2px solid #1b8766;outline-offset:-3px}
-.note-card .note-card-head{display:grid;gap:3px;min-width:0}
-.note-card .note-card-head strong{font-size:1rem;line-height:1.3;overflow-wrap:anywhere}
-.note-card .note-card-head small{text-align:left;color:var(--muted);font-size:.79rem}
-.note-card-preview{
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;
-  overflow:hidden;white-space:normal;overflow-wrap:anywhere;
-  color:#536174;font-size:.875rem;line-height:1.47;max-height:3.95em;
-}
-.note-card-hint{display:inline-flex;align-items:center;gap:4px;color:#188466;font-size:.75rem;font-weight:750}
-.note-card-hint .ui-icon{height:13px;width:13px}
-.note-card>.record-card-actions{
-  position:static;display:flex;justify-content:flex-end;gap:7px;
-  padding:3px 12px 10px;z-index:auto;
-}
-.note-card>.record-card-actions .icon-action{min-width:39px;min-height:39px}
 .note-reading-open .modal-sheet{
   display:flex;flex-direction:column;
   max-height:calc(100dvh - 24px);overflow:hidden;

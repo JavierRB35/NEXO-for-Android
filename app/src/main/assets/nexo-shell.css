@@ -398,9 +398,21 @@ body .floating-actions .fab {border-radius:18px;box-shadow:var(--nx-shadow-float
 :root[data-nexo-theme="noche"] body :is(.about-catalog-group,.lists-empty,.books-stats,.med-module-note,
   .backup-card,.journal-prompt,.vehicle-card,.linked-resource-row) :is(p,small) {color:var(--nx-text-2)}
 .calendar-day .day-heading {gap:1px;max-width:100%}
+/* Aviso de Inbox: «.nav-item>span» le daba letra de 20 px y salía ovalado y cortado. */
+.bottom-nav .nav-item>.inbox-nav-badge {
+  display:grid;place-items:center;box-sizing:border-box;min-width:19px;height:19px;padding:0 4px;
+  border-radius:10px;font-size:.625rem;line-height:1;
+}
+.bottom-nav .nav-item>.inbox-nav-badge.hidden {display:none}
 .calendar-day .day-total {color:var(--nx-text-2);font-size:min(.6875rem,11px)}
-@media(max-width:360px) {
-  .calendar-day .day-heading .day-number {min-width:20px;width:20px;height:20px;font-size:12px}
+/* Círculo del día: un único lado para ancho y alto. Las capas anteriores fijaban mínimos
+   distintos y en móviles estrechos (o con letra ampliada) salía ovalado. */
+#calendarMonthRegion .calendar-day .day-heading .day-number {
+  --day-circle:24px;
+  box-sizing:border-box;flex:0 0 var(--day-circle);display:grid;place-items:center;
+  width:var(--day-circle);min-width:var(--day-circle);max-width:var(--day-circle);
+  height:var(--day-circle);min-height:var(--day-circle);max-height:var(--day-circle);
+  padding:0;border-radius:50%;font-size:min(.8125rem,14px);line-height:1.2;
 }
 :root[data-nexo-theme="noche"] body :is(.books-stats-grid>span,.person-editor-preview,
   .quick-list-preset,.pill.category-pill,.document-card__pill,.vehicle-summary-icon,
