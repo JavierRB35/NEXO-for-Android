@@ -3,9 +3,9 @@
    --------------------------------------------------------------------------
    Una sola lectura nativa (getHomeDashboard) alimenta toda la pantalla:
      1. Foco: lo que está en curso o lo siguiente, con conflictos y ruta.
-     2. Requiere atención: tareas vencidas y tomas de medicación pendientes,
+     2. Pendiente de ti: tareas vencidas y tomas de medicación pendientes,
         resolubles con una pulsación y con opción de deshacer.
-     3. Agenda de hoy en orden cronológico, con la marca de «ahora».
+     3. Después: lo que queda de hoy, sin repetir el foco ni lo ya pasado.
      4. Próximos días, agrupados por fecha.
      5. Tareas sin fecha, para que no queden olvidadas.
    Depende de utilidades globales de app.js (esc, uiIcon, fmtTime, toast…).
@@ -13,7 +13,7 @@
 (function(){
   'use strict';
   const DAY=86400000;
-  const fmtWeekday=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'});
+  const fmtWeekday=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'short'});
   const fmtShortDay=new Intl.DateTimeFormat('es-ES',{weekday:'short',day:'numeric',month:'short'});
 
   function startOfDay(ms){const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime();}
@@ -111,17 +111,18 @@
         '<span class="nx-focus__eyebrow">Día despejado</span>'+
         '<strong class="nx-focus__title">No tienes más compromisos hoy</strong>'+
         '<span class="nx-focus__meta">Aprovecha para planificar o descansar.</span>'+
-        '<div class="nx-focus__actions"><button type="button" class="nx-chip-button" data-home-create="event">'+uiIcon('plus')+'Nuevo evento</button>'+
+        '<div class="nx-focus__actions"><button type="button" class="nx-chip-button" data-home-create="event">'+uiIcon('plus')+'Nueva cita</button>'+
         '<button type="button" class="nx-chip-button" data-home-create="task">'+uiIcon('tasks')+'Nueva tarea</button></div></section>';
     }
     const {item,mode}=focus,due=Number(item.dueAt),end=endOf(item);
     const eyebrow=mode==='now'
-      ?'<span class="nx-live-dot" aria-hidden="true"></span>En curso · termina en '+esc(remaining(end,now))
-      :mode==='today'?'Siguiente · '+esc(relative(due,now))
-      :'Próximo · '+esc(dayLabel(due,now))+(isTimed(item)?' a las '+esc(fmtTime(due)):'');
+      ?'<span class="nx-live-dot" aria-hidden="true"></span>En curso, termina en '+esc(remaining(end,now))
+      :mode==='today'?'Siguiente, '+esc(relative(due,now))
+      :'Próximo, '+esc(dayLabel(due,now))+(isTimed(item)?' a las '+esc(fmtTime(due)):'');
     const clash=(conflicts.get(itemKey(item))||[]).filter(x=>x!==item);
     const progress=mode==='now'&&end>due?Math.min(100,Math.max(2,Math.round((now-due)/(end-due)*100))):0;
-    return '<section class="nx-focus" style="--nx-cat:'+escAttr(categoryColor(item))+'" aria-label="Lo siguiente">'+
+    const route=item.locationText||item.mapsUrl;
+    return '<section class="nx-focus nx-focus--next'+(route?' nx-focus--route':'')+'" style="--nx-cat:'+escAttr(categoryColor(item))+'" aria-label="Lo siguiente">'+
       '<button type="button" class="nx-focus__main" data-home-open="focus">'+
         '<span class="nx-focus__eyebrow">'+eyebrow+'</span>'+
         '<strong class="nx-focus__title">'+esc(titleOf(item))+'</strong>'+
@@ -130,7 +131,7 @@
         (progress?'<span class="nx-focus__progress" aria-hidden="true"><span style="width:'+progress+'%"></span></span>':'')+
       '</button>'+
       (clash.length?'<p class="nx-focus__conflict" role="note">'+uiIcon('clock')+'Coincide con '+esc(clash.map(titleOf).slice(0,2).join(' y '))+'</p>':'')+
-      ((item.locationText||item.mapsUrl)?'<div class="nx-focus__actions"><button type="button" class="nx-chip-button" data-home-route="focus">'+uiIcon('pin')+'Cómo llegar</button></div>':'')+
+      (route?'<button type="button" class="nx-chip-button nx-focus__route" data-home-route="focus" aria-label="Cómo llegar a '+escAttr(item.locationText||titleOf(item))+'">'+uiIcon('pin')+'Ir</button>':'')+
     '</section>';
   }
 
@@ -149,61 +150,53 @@
       rows.push('<div class="nx-row nx-row--med" data-home-dose-row="'+i+'">'+
         '<span class="nx-row__icon nx-row__icon--med">'+uiIcon('pill')+'</span>'+
         '<span class="nx-row__body"><strong>'+esc(d.name||'Medicación')+(d.dose?' <span class="nx-row__soft">'+esc(d.dose)+'</span>':'')+'</strong>'+
-        '<small class="'+(late?'nx-text-danger':'')+'">'+(late?'Pendiente desde las ':'Toma de las ')+esc(fmtTime(d.scheduledAt))+'</small></span>'+
+        '<small class="'+(late?'nx-text-danger':'')+'">'+(late?'Desde las ':'Toma de las ')+esc(fmtTime(d.scheduledAt))+'</small></span>'+
         '<button type="button" class="nx-pill-button" data-home-dose="'+i+'" data-home-dose-status="taken" aria-label="Marcar '+escAttr(d.name||'toma')+' como tomada">'+uiIcon('check')+'Tomada</button>'+
       '</div>');
     });
     overdue.forEach((t,i)=>{
       const days=Math.max(1,Math.round((startOfDay(now)-startOfDay(Number(t.dueAt)))/DAY));
       rows.push('<div class="nx-row nx-row--task" data-home-overdue-row="'+i+'">'+
-        '<button type="button" class="nx-check" data-home-overdue="'+i+'" aria-label="Completar '+escAttr(titleOf(t))+'"></button>'+
+        '<span class="nx-row__icon nx-row__icon--task">'+uiIcon('tasks')+'</span>'+
         '<button type="button" class="nx-row__body nx-row__link" data-home-overdue-open="'+i+'"><strong>'+esc(titleOf(t))+'</strong>'+
         '<small class="nx-text-danger">Vencida '+(days===1?'ayer':'hace '+days+' días')+'</small></button>'+
+        '<button type="button" class="nx-pill-button" data-home-overdue="'+i+'" aria-label="Marcar '+escAttr(titleOf(t))+' como hecha">'+uiIcon('check')+'Hecha</button>'+
       '</div>');
     });
     if(!rows.length)return '';
     const more=overdueCount>overdue.length?'<button type="button" class="nx-link-button" data-home-all="overdue">Ver las '+overdueCount+' tareas vencidas</button>':'';
     return '<section class="nx-block nx-block--attention" aria-labelledby="nxAttentionTitle">'+
-      '<header class="nx-block__head"><h2 id="nxAttentionTitle">Requiere atención</h2><span class="nx-count">'+(doses.length+overdueCount+(lowStock||[]).length)+'</span></header>'+
+      '<header class="nx-block__head"><h2 id="nxAttentionTitle">Pendiente de ti</h2><span class="nx-count">'+(doses.length+overdueCount+(lowStock||[]).length)+'</span></header>'+
       '<div class="nx-card">'+rows.join('')+'</div>'+more+'</section>';
   }
 
-  function agendaRow(item,index,conflicts,now){
-    const timed=isTimed(item),task=isTask(item),done=isDone(item);
-    const past=!done&&timed&&endOf(item)<now;
-    const clash=conflicts.has(itemKey(item));
-    const live=timed&&item.type==='event'&&Number(item.dueAt)<=now&&endOf(item)>now&&!done;
-    const time=!timed&&task?'<span class="nx-time" aria-hidden="true"></span>':timed?'<span class="nx-time"><strong>'+esc(fmtTime(item.dueAt))+'</strong>'+(Number(item.endAt)>Number(item.dueAt)?'<small>'+esc(fmtTime(item.endAt))+'</small>':'')+'</span>'
-      :'<span class="nx-time nx-time--allday"><strong>Día</strong><small>entero</small></span>';
+  function agendaRow(item,index,conflicts){
+    const timed=isTimed(item),task=isTask(item);
+    const clash=(conflicts.get(itemKey(item))||[]).map(titleOf).slice(0,2);
+    const time=timed?'<span class="nx-time"><strong>'+esc(fmtTime(item.dueAt))+'</strong></span>'
+      :task?'':'<span class="nx-time nx-time--allday"><strong>Todo<br>el día</strong></span>';
     const lead=task
-      ?'<button type="button" class="nx-check'+(done?' is-done':'')+'" data-home-task="'+index+'" aria-label="'+(done?'Marcar pendiente ':'Completar ')+escAttr(titleOf(item))+'"></button>'
-      :'<span class="nx-bar" aria-hidden="true"></span>';
-    return '<div class="nx-row nx-row--agenda'+(done?' is-done':'')+(past?' is-past':'')+(live?' is-live':'')+'" style="--nx-cat:'+escAttr(categoryColor(item))+'">'+
+      ?'<button type="button" class="nx-check" data-home-task="'+index+'" aria-label="Completar '+escAttr(titleOf(item))+'"></button>'
+      :'<span class="nx-row__icon nx-row__icon--cat">'+uiIcon(categoryIcon(item))+'</span>';
+    const meta=[task?'Tarea':typeof categoryLabel==='function'?categoryLabel(item.category):'',item.locationText].filter(Boolean).join(', ');
+    return '<div class="nx-row nx-row--agenda" style="--nx-cat:'+escAttr(categoryColor(item))+'">'+
       time+lead+
       '<button type="button" class="nx-row__body nx-row__link" data-home-agenda="'+index+'">'+
         '<strong>'+esc(titleOf(item))+'</strong>'+
-        '<small>'+(item.locationText?uiIcon('pin')+esc(item.locationText):esc(task?'Tarea':typeof categoryLabel==='function'?categoryLabel(item.category):''))+'</small>'+
+        '<small>'+esc(meta)+'</small>'+
+        (clash.length?'<small class="nx-row__clash">Coincide con '+esc(clash.join(' y '))+'</small>':'')+
       '</button>'+
-      (clash?'<span class="nx-flag" title="Se solapa con otra cita" aria-label="Se solapa con otra cita">'+uiIcon('clock')+'</span>':'')+
     '</div>';
   }
 
-  function agendaHtml(items,conflicts,now){
-    let html='',nowPlaced=false;
-    items.forEach((item,i)=>{
-      if(!nowPlaced&&isTimed(item)&&Number(item.dueAt)>now){
-        if(i>0)html+='<div class="nx-now" role="separator" aria-label="Ahora, '+esc(fmtTime(now))+'"><span>'+esc(fmtTime(now))+'</span></div>';
-        nowPlaced=true;
-      }
-      html+=agendaRow(item,i,conflicts,now);
-    });
-    const pending=items.filter(i=>!isDone(i)&&!(isTimed(i)&&endOf(i)<now)).length;
+  /** rest: lo que queda de hoy sin el foco. total: todo lo que había hoy. */
+  function agendaHtml(rest,total,conflicts){
+    const empty=total?'Nada más para hoy.':'Nada programado para hoy.';
     return '<section class="nx-block" aria-labelledby="nxTodayTitle">'+
-      '<header class="nx-block__head"><h2 id="nxTodayTitle">Agenda de hoy</h2>'+
-      (items.length?'<button type="button" class="nx-link-button" data-home-day>Día completo'+uiIcon('right')+'</button>':'')+'</header>'+
-      (items.length?'<div class="nx-card nx-card--agenda">'+html+'</div>'
-        :'<div class="nx-card nx-empty"><span>Nada programado para hoy.</span><button type="button" class="nx-link-button" data-home-create="event">Añadir'+uiIcon('plus')+'</button></div>')+
-      (items.length&&!pending?'<p class="nx-footnote">Todo lo de hoy está hecho o ya ha pasado.</p>':'')+
+      '<header class="nx-block__head"><h2 id="nxTodayTitle">Después</h2>'+
+      (total?'<button type="button" class="nx-link-button" data-home-day>Día completo'+uiIcon('right')+'</button>':'')+'</header>'+
+      (rest.length?'<div class="nx-card nx-card--agenda">'+rest.map((item,i)=>agendaRow(item,i,conflicts)).join('')+'</div>'
+        :'<p class="nx-card nx-empty">'+empty+'</p>')+
     '</section>';
   }
 
@@ -215,9 +208,9 @@
     groups.forEach((rows,label)=>{
       html+='<div class="nx-day-group"><span class="nx-day-label">'+esc(label)+'</span>'+rows.map(([item,i])=>
         '<button type="button" class="nx-row nx-row--compact nx-row__link" data-home-upcoming="'+i+'" style="--nx-cat:'+escAttr(categoryColor(item))+'">'+
-          '<span class="nx-dot" aria-hidden="true"></span>'+
+          '<span class="nx-time'+(isTimed(item)?'':' nx-time--allday')+'"><strong>'+(isTimed(item)?esc(fmtTime(item.dueAt)):'Todo<br>el día')+'</strong></span>'+
+          '<span class="nx-row__icon nx-row__icon--cat">'+uiIcon(categoryIcon(item))+'</span>'+
           '<span class="nx-row__body"><strong>'+esc(titleOf(item))+'</strong></span>'+
-          '<span class="nx-row__aside">'+(isTimed(item)?esc(fmtTime(item.dueAt)):'Todo el día')+'</span>'+
         '</button>').join('')+'</div>';
     });
     return '<section class="nx-block" aria-labelledby="nxUpcomingTitle">'+
@@ -238,14 +231,12 @@
     '</section>';
   }
 
-  function summaryText(todayItems,overdueCount,doses,now){
+  function summaryText(todayItems,now){
     const left=todayItems.filter(i=>!isDone(i)&&!isTask(i)&&!(isTimed(i)&&endOf(i)<now)).length;
     const tasks=todayItems.filter(i=>isTask(i)&&!isDone(i)).length;
     const parts=[];
     parts.push(left?left+(left===1?' cita pendiente':' citas pendientes'):'Sin citas pendientes');
     if(tasks)parts.push(tasks+(tasks===1?' tarea':' tareas'));
-    if(overdueCount)parts.push(overdueCount+(overdueCount===1?' vencida':' vencidas'));
-    if(doses.length)parts.push(doses.length+(doses.length===1?' toma':' tomas'));
     return parts.join(' · ');
   }
 
@@ -281,15 +272,17 @@
       else if(upcoming[0])focus={item:upcoming[0],mode:'later'};
     }
 
-    const dateText=fmtWeekday.format(new Date(now));
+    const rest=todayItems.filter(i=>i!==focus?.item&&!isDone(i)&&!(isTimed(i)&&endOf(i)<now));
+
+    const dateText=fmtWeekday.format(new Date(now)).replace(/\.$/,'');
     host.innerHTML=
       '<header class="nx-hero">'+
         '<h1 class="nx-hero__date">'+esc(dateText.charAt(0).toLocaleUpperCase('es-ES')+dateText.slice(1))+'</h1>'+
-        '<p class="nx-hero__summary">'+esc(summaryText(todayItems,overdueCount,doses,now))+'</p>'+
+        '<p class="nx-hero__summary">'+esc(summaryText(todayItems,now))+'</p>'+
       '</header>'+
       focusHtml(focus,conflicts,now)+
       attentionHtml(overdue.slice(0,4),overdueCount,doses,now,lowStock)+
-      agendaHtml(todayItems,conflicts,now)+
+      agendaHtml(rest,todayItems.length,conflicts)+
       upcomingHtml(upcoming,now)+
       undatedHtml(undated,undatedCount);
 
@@ -297,7 +290,7 @@
     q('[data-home-open="focus"]').forEach(b=>b.addEventListener('click',()=>openTarget(focus.item)));
     q('[data-home-route="focus"]').forEach(b=>b.addEventListener('click',()=>openEventLocation(focus.item)));
     q('[data-home-create]').forEach(b=>b.addEventListener('click',()=>{
-      prepareQuickNoteForType(b.dataset.homeCreate==='task'?'task':'event',isoDateLocal(new Date()));
+      window.NexoQuickAdd.open({type:b.dataset.homeCreate==='task'?'task':'event'});
     }));
     q('[data-home-dose]').forEach(b=>b.addEventListener('click',()=>{
       const i=Number(b.dataset.homeDose);setDose(doses[i],b.dataset.homeDoseStatus,b.closest('.nx-row'));
@@ -308,11 +301,9 @@
     q('[data-home-undated]').forEach(b=>b.addEventListener('click',()=>completeTask(undated[Number(b.dataset.homeUndated)],b.closest('.nx-row'))));
     q('[data-home-undated-open]').forEach(b=>b.addEventListener('click',()=>openTarget(undated[Number(b.dataset.homeUndatedOpen)])));
     q('[data-home-task]').forEach(b=>b.addEventListener('click',()=>{
-      const item=todayItems[Number(b.dataset.homeTask)];
-      if(isDone(item)){if(setTaskDone(item,false))refreshCurrent();}
-      else completeTask(item,null);
+      completeTask(rest[Number(b.dataset.homeTask)],b.closest('.nx-row'));
     }));
-    q('[data-home-agenda]').forEach(b=>b.addEventListener('click',()=>openTarget(todayItems[Number(b.dataset.homeAgenda)])));
+    q('[data-home-agenda]').forEach(b=>b.addEventListener('click',()=>openTarget(rest[Number(b.dataset.homeAgenda)])));
     q('[data-home-upcoming]').forEach(b=>b.addEventListener('click',()=>openTarget(upcoming[Number(b.dataset.homeUpcoming)])));
     q('[data-home-day]').forEach(b=>b.addEventListener('click',()=>openHomeToday()));
     q('[data-home-calendar]').forEach(b=>b.addEventListener('click',()=>navigate('calendar')));

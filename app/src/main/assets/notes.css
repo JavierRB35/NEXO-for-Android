@@ -78,15 +78,15 @@
 .notes-row-text b{margin-right:8px;color:var(--nx-primary);font-weight:600}
 .notes-view mark{border-radius:3px;background:#FFE08A;color:#16233B}
 
-/* Barra «Nueva nota» + dictado: los mismos botones flotantes, unidos. */
-body .floating-actions.floating-actions--notes{bottom:calc(80px + env(safe-area-inset-bottom));left:max(14px,calc((100vw - 760px)/2 + 14px));right:max(14px,calc((100vw - 760px)/2 + 14px));
+/* Barra de añadir + dictado (Notas e Inicio): los mismos botones flotantes, unidos. */
+body .floating-actions.floating-actions--bar{bottom:calc(80px + env(safe-area-inset-bottom));left:max(14px,calc((100vw - 760px)/2 + 14px));right:max(14px,calc((100vw - 760px)/2 + 14px));
   flex-direction:row-reverse;justify-content:stretch;gap:6px;padding:5px;border:1px solid var(--nx-line);border-radius:20px;
   background:var(--nx-elevated);box-shadow:var(--nx-shadow-float);pointer-events:auto}
-:root[data-nexo-theme] body .floating-actions--notes .fab{width:auto;height:46px;min-height:46px;border:0!important;border-radius:15px;box-shadow:none}
-:root[data-nexo-theme] body .floating-actions--notes .fab-voice{min-width:52px;background:var(--nx-primary-soft);color:var(--nx-primary)}
-:root[data-nexo-theme] body .floating-actions--notes .fab-add{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:9px}
-.floating-actions--notes .fab-add::after{content:attr(aria-label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9375rem;font-weight:600}
-.floating-actions--notes .fab .ui-icon{width:21px;height:21px;flex:none}
+:root[data-nexo-theme] body .floating-actions--bar .fab{width:auto;height:46px;min-height:46px;border:0!important;border-radius:15px;box-shadow:none}
+:root[data-nexo-theme] body .floating-actions--bar .fab-voice{min-width:52px;background:var(--nx-primary-soft);color:var(--nx-primary)}
+:root[data-nexo-theme] body .floating-actions--bar .fab-add{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:9px}
+.floating-actions--bar .fab-add::after{content:attr(aria-label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9375rem;font-weight:600}
+.floating-actions--bar .fab .ui-icon{width:21px;height:21px;flex:none}
 
 /* Lectura */
 .note-reader-heading h3{font-size:1.375rem;letter-spacing:-.02em}

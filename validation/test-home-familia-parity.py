@@ -14,7 +14,7 @@ for token in ['homeTodayCard','homeTomorrowCard','homeWeekCard','homeCalendarCar
 assert 'id="nxHomeToday"' in html and 'data-nav="inbox"' in html and 'data-nav="search"' in html
 for panel in ['appointments','medications','lists','documents']:
     assert f'data-panel="{panel}"' in html
-for heading in ['Requiere atención','Agenda de hoy','Próximos días','Tareas sin fecha']:
+for heading in ['Pendiente de ti','Después','Próximos días','Tareas sin fecha']:
     assert heading in home_js, f'Falta bloque de Inicio: {heading}'
 assert 'homeAgendaLink' not in html
 

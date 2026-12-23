@@ -485,14 +485,15 @@ function updateFloatingActions(){
     panel==='quotes'?'Nueva frase':
     panel==='medications'?'Nuevo medicamento':
     panel==='places'?'Nuevo lugar':
-    panel==='documents'?'Guardar documento':'Añadir evento';
+    panel==='documents'?'Guardar documento':
+    state.screen==='today'?'Añade una cita, tarea o nota':'Añadir evento';
 
   voice.classList.remove('is-recording');
   voice.setAttribute('aria-label',voiceLabel);voice.setAttribute('title',voiceLabel);
   add.setAttribute('aria-label',addLabel);add.setAttribute('title',addLabel);
   voice.classList.toggle('hidden',!voiceVisible);add.classList.toggle('hidden',!addVisible);
-  // En Notas los dos botones forman una barra «Nueva nota» + dictado.
-  $('#floatingActions')?.classList.toggle('floating-actions--notes',panel==='notes'&&voiceVisible&&addVisible);
+  // En Notas y en Inicio los dos botones forman una barra: añadir + dictado.
+  $('#floatingActions')?.classList.toggle('floating-actions--bar',(panel==='notes'||state.screen==='today')&&voiceVisible&&addVisible);
 }
 function appointmentsWindowDateIso(){
   if(!(state.screen==='panel'&&state.lastPanel==='appointments'))return '';
@@ -535,6 +536,7 @@ function runEventAddFab(){
   }
   const today=isoDateLocal(new Date());
   if(state.screen==='calendar'){openCalendarQuickCreate(state.calendarSelected||today);return;}
+  if(state.screen==='today'&&window.NexoQuickAdd){window.NexoQuickAdd.open();return;}
   prepareQuickNoteForType('event',today);
 }
 function startListVoiceFor(listId){
@@ -2493,7 +2495,8 @@ function saveCapture() {
   commitCapture();
 }
 
-function commitCapture() {
+/** onSaved: el panel «Añadir a Nexo» guarda sin cambiar de pantalla. */
+function commitCapture({onSaved}={}) {
   clearTimeout(state.pendingSaveTimer); state.pendingSave=false;
   const text=$('#captureText').value.trim();
   const type=captureReviewType(),appointment=isAppointmentType(type);
@@ -2547,7 +2550,7 @@ function commitCapture() {
     const avisos=alerts.length?` · ${alerts.length} aviso${alerts.length===1?'':'s'}`:'';
     const updated=!!state.calendarUpdateItemId;
     toast(updated?'Actualizado desde Calendar':(conflicts.length?`Guardado${avisos} · ya había ${conflicts.length} elemento${conflicts.length===1?'':'s'} a esa hora`:`Guardado en Nexo${avisos}`));
-    clearCapture();navigateBack();
+    clearCapture();if(onSaved)onSaved();else navigateBack();
   }
   else toast(res.error||'No se pudo guardar.');
 }
@@ -3967,6 +3970,7 @@ function closeModal(force=false){
   // literal true puede saltarse las protecciones de cierre.
   const forced=force===true;
   if(!forced&&window.NexoBooks?.preventClose?.())return false;
+  if(!forced&&window.NexoQuickAdd?.preventClose())return false;
   window.NexoVehicles?.onModalClose?.();
   if(!forced&&window.NexoMedia?.preventClose?.())return false;
   if(!forced&&guardPlaceEditorClose())return false;
@@ -4070,6 +4074,7 @@ function finalizeManagedDictation(){
   const appointmentDate=state.voicePinnedDate;
   const journalKind=state.journalVoiceKind,journalId=state.journalVoiceId,journalTitle=state.journalVoiceTitle,journalTitleManual=state.journalVoiceTitleManual,journalFavorite=state.journalVoiceFavorite,journalRevisit=state.journalVoiceRevisit;
   resetManagedVoice();state.noteVoiceId=0;state.noteVoiceTitle='';state.noteVoiceTitleManual=false;state.voicePinnedDate='';state.voicePinnedType='';
+  if(target==='quick-add'){window.NexoQuickAdd.resume(text);if(!text)toast('No he podido recoger ninguna frase. Inténtalo de nuevo.');return;}
   if(!text){toast('No he podido recoger ninguna frase. Inténtalo de nuevo.');return;}
   if(target==='universal')routeUniversalVoice(text);
   else if(target==='appointment')applyAppointmentVoice(text,appointmentDate);
@@ -4116,6 +4121,7 @@ function routeUniversalVoice(text){
   if(route.intent==='medication'){openMedicationComposer(raw);return;}
   if(route.intent==='shopping'){const id=getShoppingListId();handleListVoice(raw,id,true);return;}
   if(route.intent==='parking'){openParkingModal(raw);return;}
+  if(state.screen==='today'&&window.NexoQuickAdd){window.NexoQuickAdd.open({text:raw});return;}
   prepareUniversalCapture(raw);
 }
 
@@ -4454,6 +4460,7 @@ window.NexoUI={
   onVoiceTranscribed(text){
     const spoken=String(text||'').trim(),managedBase=managedVoiceFullText(true);
     $('#voiceOverlay').classList.add('hidden');
+    if(state.voiceMode==='quick-add'){const combined=mergeVoiceSegments([managedBase,spoken]);resetManagedVoice();window.NexoQuickAdd.resume(combined);return;}
     if(state.voiceMode==='universal'){const combined=[managedBase,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();resetManagedVoice();routeUniversalVoice(combined);return;}
     if(state.voiceMode==='capture-edit'){const combined=[managedBase,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();resetManagedVoice();applyCaptureVoiceText(combined);return;}
     if(state.voiceMode==='agenda'){const combined=[managedBase,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();resetManagedVoice();applyAgendaVoice(combined);return;}
@@ -4472,8 +4479,10 @@ window.NexoUI={
     if(state.voiceMode==='document-editor'){const combined=[managedBase,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();resetManagedVoice();applyDocumentEditorVoice(combined);return;}
     const pinned=state.voicePinnedDate,type=state.voicePinnedType,base=state.voiceBaseText||'';navigate('save');if(pinned){state.capturePinnedDate=pinned;state.capturePinnedType=type||'';state.captureReturn='today';clearCapture(true);$('#captureDate').value=pinned;if(type)$('#captureType').value=type;refreshCaptureAlertEditor();}else if(!base) clearCapture();state.voicePinnedDate='';state.voicePinnedType='';state.voiceBaseText='';const combined=[base,spoken].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();$('#captureText').value=combined;setInterpretationStatus('working',base?'Dictado añadido · interpretando localmente…':'Voz transcrita · interpretando localmente…');analyzeCapture({immediate:true});toast('Voz transcrita. Revisa lo que Nexo ha entendido.');},
   onVoiceError(msg){
+    const restoreQuickAdd=state.voiceMode==='quick-add',quickAddText=managedVoiceFullText(true);
     const restoreNote=state.voiceMode==='note',noteId=state.noteVoiceId,noteTitle=state.noteVoiceTitle,noteTitleManual=state.noteVoiceTitleManual,noteBody=state.managedVoiceBase;
     $('#voiceOverlay').classList.add('hidden');state.voiceMode='capture';state.journalVoiceBase='';state.journalVoiceKind='';state.medicationVoiceBase='';state.medicationVoiceEditor=false;state.noteVoiceId=0;state.noteVoiceTitle='';state.noteVoiceTitleManual=false;state.voicePinnedDate='';state.voicePinnedType='';state.voiceBaseText='';setInterpretationStatus('idle','Interpretación local preparada');
+    if(restoreQuickAdd)window.NexoQuickAdd.resume(quickAddText);
     if(restoreNote)openNoteComposer(noteId,noteBody,noteTitle,noteTitleManual);
     toast(msg);
   },
@@ -4483,8 +4492,10 @@ window.NexoUI={
   onManagedVoiceSegment(text){const value=String(text||'').trim();if(value&&state.managedVoiceSegments[state.managedVoiceSegments.length-1]!==value)state.managedVoiceSegments.push(value);state.managedVoicePartial='';updateManagedVoiceTranscript();},
   onManagedVoiceStopped(){finalizeManagedDictation();},
   onManagedVoiceError(msg){
+    const restoreQuickAdd=state.voiceMode==='quick-add',quickAddText=managedVoiceFullText(true);
     const restoreNote=state.voiceMode==='note',noteId=state.noteVoiceId,noteTitle=state.noteVoiceTitle,noteTitleManual=state.noteVoiceTitleManual,noteBody=state.managedVoiceBase;
     $('#voiceOverlay').classList.add('hidden');resetManagedVoice();state.medicationVoiceEditor=false;state.noteVoiceId=0;state.noteVoiceTitle='';state.noteVoiceTitleManual=false;
+    if(restoreQuickAdd)window.NexoQuickAdd.resume(quickAddText);
     if(restoreNote)openNoteComposer(noteId,noteBody,noteTitle,noteTitleManual);
     toast(msg||'No se pudo continuar el dictado.');
   },
