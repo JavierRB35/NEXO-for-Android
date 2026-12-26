@@ -125,6 +125,17 @@ public class ShareServerTest {
         assertEquals("unknown",r.getString("error"));
     }
 
+    /** Sincronizar no debe provocar otra sincronización: gastaría batería sin que se note. */
+    @Test public void enReposoNoSeRepite() throws Exception {
+        ShareSync.account(app).edit().putBoolean("linked",true).commit();
+        service.saveCapture(new JSONObject().put("type","note").put("title","Nota de prueba"));
+        await("El cambio no se revisa",()->ShareSync.account(app).getLong("lastSync",0)>0);
+        SystemClock.sleep(15_000);
+        long last=ShareSync.account(app).getLong("lastSync",0);
+        SystemClock.sleep(15_000);
+        assertEquals(last,ShareSync.account(app).getLong("lastSync",0));
+    }
+
     @Test public void elQrLlevaElCodigo() throws Exception {
         String path=ShareQr.path("048291");
         int size=ShareQr.size("048291"),scale=8,side=size*scale;
