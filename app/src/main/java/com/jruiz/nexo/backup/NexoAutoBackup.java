@@ -348,8 +348,9 @@ public final class NexoAutoBackup {
             .put("stats",stats==null?new JSONObject():stats);
     }
 
+    /** El Cuaderno no cuenta: trae decenas de frases de serie y un Nexo vacío parecería tener datos. */
     public static int records(JSONObject stats){
-        return stats==null?0:stats.optInt("items")+stats.optInt("lists")+stats.optInt("journal")+stats.optInt("medications");
+        return stats==null?0:stats.optInt("items")+stats.optInt("lists")+stats.optInt("medications");
     }
     private static final class ShrunkException extends IOException {
         ShrunkException(String message){super(message);}
