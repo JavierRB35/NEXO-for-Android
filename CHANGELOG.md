@@ -1,3 +1,12 @@
+## Nexo 3.10.0 — Copias de seguridad automáticas
+
+- **Copia tras cada cambio**: a los pocos segundos de guardar algo, Nexo crea una copia verificada en el teléfono. También cubre lo que llega en segundo plano (avisos, medicación, capturas).
+- **Google Drive u otro destino**: el archivo elegido se actualiza solo poco después. Sin conexión queda pendiente y se sube al recuperarla, aunque Nexo esté cerrado.
+- **Una sola copia**: tanto la del teléfono como la del destino se sobrescriben; no se acumulan archivos. La anterior solo se sustituye cuando la nueva está completa y verificada. Ajustes permite restaurar también la del teléfono.
+- **Protección**: si Nexo aparece con menos de la mitad de los datos, no sustituye ninguna copia sin confirmación.
+- Los audios siguen exportándose por separado.
+- Misma base de datos (esquema 35), formato de copia, permisos y firma. Actualización opcional, versionCode 198.
+
 ## Nexo 3.9.0 — Notas con índice, Inicio por prioridades y panel de añadir
 
 - **Notas**: índice de títulos al principio con enlace a cada nota, buscador, filtro por etiquetas, notas fijadas y listado compacto por fechas. Fijar o etiquetar no cambia la fecha de modificación.

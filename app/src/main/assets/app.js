@@ -3313,8 +3313,27 @@ function reviewInboxCapture(id){
 function backupStatLine(stats){
   const parts=[];if(Number(stats.items||0))parts.push(`${stats.items} elementos`);if(Number(stats.journal||0))parts.push(`${stats.journal} en Cuaderno`);if(Number(stats.lists||0))parts.push(`${stats.lists} listas`);if(Number(stats.attachments||0))parts.push(`${stats.attachments} adjuntos`);return parts.length?parts.join(' · '):'Sin datos guardados todavía';
 }
+function backupLiveHtml(b){
+  const local=Number(b.localCopyAt||0),last=Number(b.lastExportAt||0),configured=!!b.configured;
+  const localError=String(b.localError||''),remoteError=String(b.lastError||'');
+  const remote=!configured?'Sin destino configurado: elige dónde guardar la copia.'
+    :b.uploadPending?(last?`Pendiente de actualizar. Última copia: ${esc(fmtDate(last,true))}`:'Pendiente de la primera copia.')
+    :`Al día. Última copia verificada: ${esc(fmtDate(last,true))}`;
+  return `<div class="small muted"><b>En este teléfono:</b> ${local?`copia del ${esc(fmtDate(local,true))}`:'aún no hay ninguna copia.'}</div>
+    <div class="small muted"><b>En el archivo elegido:</b> ${remote}</div>
+    ${b.running?'<div class="small muted">Creando y comprobando la copia…</div>':''}
+    ${localError?`<div class="family-sync-warning">La copia en el teléfono necesita atención: ${esc(localError)}</div>`:''}
+    ${remoteError?`<div class="family-sync-warning">El archivo elegido necesita atención: ${esc(remoteError)}</div>`:''}
+    <div class="small muted">${esc(backupStatLine(b.stats||{}))}</div>`;
+}
+function refreshBackupStatus(){
+  const live=$('#backupLive');
+  if(!live||state.screen!=='panel'||state.lastPanel!=='backup')return;
+  // Solo se cambia este bloque: el formulario de Nexo Familia puede estar a medio escribir.
+  live.innerHTML=backupLiveHtml(parseNative(NexoNative.getBackupStatus(),{}));
+}
 function renderBackupPanel(){
-  const b=parseNative(NexoNative.getBackupStatus(),{}),stats=b.stats||{},last=Number(b.lastExportAt||0),restored=Number(b.lastRestoreAt||0);
+  const b=parseNative(NexoNative.getBackupStatus(),{}),restored=Number(b.lastRestoreAt||0);
   const family=parseNative(NexoNative.getNexoFamiliaCloudStatus(),{}),connected=!!family.connected,
     baseline=!!family.baselineCompleted,lastSync=Number(family.lastSyncAt||0),
     imported=Number(family.importedEvents||0),known=Number(family.knownEventIds||0),
@@ -3357,29 +3376,25 @@ function renderBackupPanel(){
       </div>`;
 
   const configured=!!b.configured;
-  const backupError=String(b.lastError||''),running=!!b.running;
   $('#panelContent').innerHTML=`<div class="backup-stack">
     <div class="backup-card">
       <div class="backup-icon"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-share"></use></svg></div>
-      <div class="backup-copy"><strong>Copia automática en un único archivo</strong>
-        <p>Elige una ubicación una sola vez. Nexo actualizará el mismo archivo <b>.nexo</b> al abrirse si hay cambios y comprobará que se guardó correctamente.</p>
+      <div class="backup-copy"><strong>Copia automática tras cada cambio</strong>
+        <p>A los pocos segundos de cada cambio, Nexo sustituye la copia del teléfono por la nueva. Después, Nexo actualizará el mismo archivo <b>.nexo</b> que elijas, por ejemplo en Google Drive. Si no hay conexión, lo hará cuando vuelva.</p>
         <p>Incluye tus datos y adjuntos. <strong>Los audios se exportan por separado.</strong></p>
-        <div class="small muted">${configured?'Ubicación configurada.':'Sin destino configurado: elige dónde guardar la copia.'}</div>
-        <div class="small muted">${last?`Última copia verificada: ${esc(fmtDate(last,true))}`:'Aún no hay ninguna copia verificada.'}</div>
-        ${running?'<div class="small muted">Creando y comprobando la copia…</div>':''}
-        ${backupError?`<div class="family-sync-warning">La copia necesita atención: ${esc(backupError)}</div>`:''}
-        <div class="small muted">${esc(backupStatLine(stats))}</div>
+        <div id="backupLive">${backupLiveHtml(b)}</div>
       </div>
       <div class="backup-actions">
         <button id="backupChooseBtn" class="secondary-button">${configured?'Cambiar ubicación':'Elegir ubicación'}</button>
         <button id="backupExportBtn" class="primary-button">${configured?'Crear copia ahora':'Configurar copia'}</button>
       </div>
     </div>
-    <div class="backup-card"><div class="backup-icon"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-download"></use></svg></div><div class="backup-copy"><strong>Restaurar copia</strong><p>Selecciona un archivo <b>.nexo</b> desde el teléfono, la nube, USB u otra ubicación disponible.</p><div class="small muted">${restored?`Última restauración: ${esc(fmtDate(restored,true))}`:'La restauración sustituye el contenido actual por el de la copia.'}</div></div><button id="backupRestoreBtn" class="secondary-button">Restaurar copia</button></div>
+    <div class="backup-card"><div class="backup-icon"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-download"></use></svg></div><div class="backup-copy"><strong>Restaurar copia</strong><p>Selecciona un archivo <b>.nexo</b> desde el teléfono, la nube, USB u otra ubicación disponible.</p><div class="small muted">${restored?`Última restauración: ${esc(fmtDate(restored,true))}`:'La restauración sustituye el contenido actual por el de la copia.'}</div></div><div class="backup-actions"><button id="backupRestoreBtn" class="secondary-button">Elegir un archivo</button><button id="backupRestoreLocalBtn" class="secondary-button">Usar la copia del teléfono</button></div></div>
     ${familyCard}
     <div class="backup-security"><strong>Seguridad de la vinculación</strong><p>Nexo usa Supabase Auth como un usuario normal de Nexo Familia. Supabase aplica los mismos permisos y reglas RLS que en la aplicación familiar.</p></div>
   </div>`;
 
+  $('#backupRestoreLocalBtn').addEventListener('click',()=>{toast('Comprobando la copia del teléfono…');NexoNative.inspectLocalBackup();});
   $('#backupChooseBtn').addEventListener('click',()=>{NexoNative.chooseBackupLocation();});
   $('#backupExportBtn').addEventListener('click',()=>{toast(configured?'Comprobando la copia en el archivo elegido…':'Elige dónde guardar la copia.');NexoNative.exportBackup();});
   $('#backupRestoreBtn').addEventListener('click',()=>{toast('Selecciona una copia .nexo para revisarla antes de restaurar.');NexoNative.chooseBackupRestore();});
@@ -4516,6 +4531,11 @@ window.NexoUI={
     const legacyNote=p.chatIncluded?'<p class="restore-legacy-note">Esta copia es de una versión anterior e incluye conversaciones de Nexo Connect, función ya retirada. Se restaurarán todos tus datos de Nexo y esas conversaciones se guardarán archivadas, sin modificarse.</p>':'';
     openModal('Restaurar copia',`<div class="restore-preview"><div class="restore-check">✓</div><h3>COPIA VÁLIDA</h3><p>${when?`Creada el <strong>${esc(fmtDate(when,true))}</strong>.`:''}</p><div class="restore-stats"><span>${Number(st.items||0)} elementos</span><span>${Number(st.lists||0)} listas</span><span>${Number(st.journal||0)} Cuaderno</span><span>${Number(st.medications||0)} medicamentos</span><span>${Number(st.attachments||0)} adjuntos</span></div>${legacyNote}<div class="restore-warning"><strong>Importante</strong><p>Las fichas y los adjuntos actuales se sustituirán por los de esta copia. Antes de hacerlo, Nexo guardará una copia interna de seguridad.</p></div><div class="modal-actions"><button id="restoreCancelBtn" class="secondary-button">Cancelar</button><button id="restoreConfirmBtn" class="danger-button solid">Restaurar ahora</button></div></div>`);
     $('#restoreCancelBtn').addEventListener('click',closeModal);$('#restoreConfirmBtn').addEventListener('click',()=>{const b=$('#restoreConfirmBtn');b.disabled=true;b.textContent='Restaurando…';NexoNative.confirmRestoreBackup();});
+  },
+  onBackupStatusChanged(){refreshBackupStatus();},
+  onBackupBusy(){
+    const b=$('#restoreConfirmBtn');if(b){b.disabled=false;b.textContent='Restaurar ahora';}
+    toast('Nexo está terminando una copia. Vuelve a pulsar «Restaurar ahora» en unos segundos.','',null,5000);
   },
   onBackupRestored(raw){closeModal();toast('Copia restaurada. Recargando Nexo…','',null,5000);setTimeout(()=>window.location.reload(),900);},
   onBackupError(msg){toast(msg||'No se pudo completar la operación de copia.','',null,6000);if(state.screen==='panel'&&state.lastPanel==='backup')renderBackupPanel();},

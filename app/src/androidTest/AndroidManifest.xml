@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Hace de Google Drive en las pruebas: otra app, otro proceso, un único documento. -->
+        <provider
+            android:name="com.jruiz.nexo.backup.FakeCloudProvider"
+            android:authorities="com.jruiz.nexo.test.cloud"
+            android:exported="true" />
+    </application>
+</manifest>

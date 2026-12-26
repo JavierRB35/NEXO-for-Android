@@ -1,4 +1,4 @@
 {
-  "versionName": "3.9.0",
-  "notes": "Notas con índice de títulos, buscador, etiquetas y notas fijadas. Inicio muestra primero lo pendiente. Nuevo panel para añadir citas, tareas y notas con una sola frase, también desde Calendario y Agenda. Ajustes se abre contraído y los días del calendario se ven redondos. Actualización opcional."
+  "versionName": "3.10.0",
+  "notes": "Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. Siempre sobrescribe el mismo archivo, sin acumular copias. Actualización opcional."
 }

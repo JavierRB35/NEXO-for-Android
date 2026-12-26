@@ -3,9 +3,12 @@ package com.jruiz.nexo.backup;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
 import android.net.Uri;
+import android.os.FileObserver;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import com.jruiz.nexo.data.DatabaseHelper;
@@ -23,20 +26,48 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
- * Single user-selected SAF document. On application launch overwrite it only if local data changed.
- * All writes are serialised, validated by NexoBackupManager, and never include stored credentials.
+ * Copia automática en dos pasos tras cada cambio en la base de datos:
+ * 1) una copia verificada en el almacenamiento privado, siempre sobre el mismo archivo;
+ * 2) la misma copia sobre el único documento elegido por el usuario (por ejemplo en Google Drive).
+ * Todas las escrituras van en serie, las valida NexoBackupManager y nunca incluyen credenciales.
  */
 public final class NexoAutoBackup {
-    public enum Result { SAVED, UNCHANGED, RESTORING, DESTINATION_CHANGED }
+    public enum Result { SAVED, UNCHANGED, RESTORING, DESTINATION_CHANGED, LOCAL_ONLY, WAITING_NETWORK }
     public interface Callback { void finished(Result result,JSONObject details,String error); }
 
     private static final String TAG="NexoAutoBackup";
     private static final String PREFS="nexo_backup";
+    private static final String LOCAL_DIR="auto_backups";
+    private static final String LOCAL_FILE="Nexo.nexo";
+
+    /** Pausa tras el último cambio, para agrupar lo que se escribe seguido. */
+    private static final long QUIET_MS=3_000L;
+    private static final long MAX_QUIET_MS=60_000L;
+    private static final long MAX_WAIT_MS=15_000L;
+    private static final long UPLOAD_DELAY_MS=15_000L;
+    private static final long UPLOAD_MAX_WAIT_MS=60_000L;
+    private static final long SAFETY_JOB_MS=20_000L;
+
+    /** Por debajo de este tamaño no se sospecha de una pérdida de datos. */
+    private static final int SHRINK_MIN_RECORDS=20;
+
     private static final ExecutorService EXECUTOR=Executors.newSingleThreadExecutor();
     private static final AtomicInteger PENDING=new AtomicInteger();
     private static final AtomicBoolean RESTORING=new AtomicBoolean();
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
+    private static final Object LOCK=new Object();
+
+    private static FileObserver observer; // Android deja de avisar si se libera la referencia.
+    private static Runnable queued;
+    private static long dirtySince;
+    private static long uploadSince;
+    private static int identicalRuns;
+    private static boolean leftoversCleaned;
+    private static volatile boolean visible;
+    private static volatile Runnable listener;
 
     private NexoAutoBackup(){}
     private static SharedPreferences prefs(Context context){
@@ -45,80 +76,303 @@ public final class NexoAutoBackup {
     public static boolean configured(Context context){return !prefs(context).getString("uri","").isEmpty();}
     public static boolean isRunning(){return PENDING.get()>0;}
     public static void setRestoring(boolean restoring){RESTORING.set(restoring);}
-    public static long lastSuccess(Context context){return prefs(context).getLong("lastExportAt",0);}
     public static String lastError(Context context){return prefs(context).getString("error","");}
     public static int failureCount(Context context){return prefs(context).getInt("failures",0);}
-    public static void passwordChanged(Context context){prefs(context).edit().remove("fingerprint").putString("error","").apply();}
     public static void restored(Context context){
-        prefs(context).edit().remove("fingerprint").putLong("lastExportAt",0).putString("error","").apply();
+        prefs(context).edit().remove("localFingerprint").remove("localHash").remove("cloudHash").remove("cloudRecords").remove("localRecords")
+            .putLong("lastExportAt",0).putString("error","").putInt("failures",0).apply();
     }
 
-    public static void selectDestination(Context context,Uri uri,int flags,DatabaseHelper db,Callback callback) throws Exception {
+    // ── Detección de cambios ─────────────────────────────────────────
+
+    /** Vigila el archivo SQLite: cubre cualquier escritura, también las de avisos y trabajos en segundo plano. */
+    public static void watch(Context context){
+        Context app=context.getApplicationContext();
+        if(app==null)return;
+        synchronized(LOCK){
+            if(observer!=null)return;
+            File database=app.getDatabasePath(DatabaseHelper.databaseName());
+            File folder=database.getParentFile();
+            if(folder==null||(!folder.isDirectory()&&!folder.mkdirs()))return;
+            String name=database.getName(),wal=name+"-wal";
+            observer=new FileObserver(folder.getPath(),FileObserver.MODIFY|FileObserver.MOVED_TO){
+                @Override public void onEvent(int event,String path){
+                    if(name.equals(path)||wal.equals(path))changed(app);
+                }
+            };
+            observer.startWatching();
+        }
+    }
+
+    public static void changed(Context context){
+        Context app=context.getApplicationContext();
+        if(RESTORING.get())return; // Al terminar la restauración se vuelve a llamar.
+        synchronized(LOCK){
+            long now=SystemClock.elapsedRealtime();
+            if(dirtySince==0){
+                dirtySince=now;
+                // Red de seguridad por si Android cierra Nexo antes de que venza la pausa.
+                NexoBackupJob.scheduleLocal(app,SAFETY_JOB_MS);
+            }
+            // Si lo escrito no cambia el contenido, se espacian las comprobaciones para no gastar batería.
+            long quiet=Math.min(MAX_QUIET_MS,QUIET_MS<<Math.min(identicalRuns,5));
+            long limit=dirtySince+Math.max(MAX_WAIT_MS,quiet)-now;
+            if(queued!=null)MAIN.removeCallbacks(queued);
+            queued=()->enqueue(app,false,false,false,null,null);
+            MAIN.postDelayed(queued,Math.max(0,Math.min(quiet,limit)));
+        }
+    }
+
+    public static void visible(Context context,boolean isVisible,Runnable onStatusChanged){
+        visible=isVisible;
+        listener=isVisible?onStatusChanged:null;
+        // Al salir de Nexo no se espera: Android puede congelar el proceso en segundos.
+        if(!isVisible)enqueue(context.getApplicationContext(),false,false,false,null,null);
+    }
+
+    // ── Entradas ─────────────────────────────────────────────────────
+
+    /**
+     * @param knownRecords registros que ya contiene el archivo elegido, para no sustituir
+     *                     una copia completa por un Nexo recién instalado.
+     */
+    public static void selectDestination(Context context,Uri uri,int flags,int knownRecords,Callback callback) throws Exception {
         int access=flags&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         if((access&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0||(access&Intent.FLAG_GRANT_READ_URI_PERMISSION)==0)
             throw new IOException("El archivo seleccionado necesita permisos de lectura y escritura.");
         context.getContentResolver().takePersistableUriPermission(uri,access);
-        prefs(context).edit().putString("uri",uri.toString()).remove("fingerprint")
+        prefs(context).edit().putString("uri",uri.toString()).remove("cloudHash").putInt("cloudRecords",knownRecords)
             .putLong("lastExportAt",0).putString("error","").putInt("failures",0).apply();
-        backupAsync(context,db,true,callback);
+        backupAsync(context,false,callback);
     }
 
-    public static void backupAsync(Context context,DatabaseHelper db,boolean force,Callback callback){
-        Context app=context.getApplicationContext();
-        String target=prefs(app).getString("uri","");
-        if(target.isEmpty()){
-            if(callback!=null)new Handler(Looper.getMainLooper()).post(()->
-                callback.finished(null,null,"Selecciona primero un archivo de destino."));
-            return;
-        }
+    /** Copia local y del archivo elegido ahora mismo. {@code force} es la petición expresa del usuario. */
+    public static void backupAsync(Context context,boolean force,Callback callback){
+        enqueue(context.getApplicationContext(),true,force,true,callback,null);
+    }
+
+    static void runJob(Context context,boolean upload,Consumer<Boolean> finished){
+        enqueue(context.getApplicationContext(),upload,false,false,null,finished);
+    }
+
+    private static void enqueue(Context app,boolean upload,boolean force,boolean checkDestination,
+                                Callback callback,Consumer<Boolean> job){
         PENDING.incrementAndGet();
         EXECUTOR.execute(()->{
             Result result=null;
             JSONObject details=null;
             String message=null;
-            try {
-                if(!target.equals(prefs(app).getString("uri","")))result=Result.DESTINATION_CHANGED;
-                else if(RESTORING.get())result=Result.RESTORING;
-                else {
-                    String before=signature(app);
-                    if(!force&&prefs(app).getLong("lastExportAt",0)>0&&
-                            before.equals(prefs(app).getString("fingerprint",""))&&
-                            accessible(app,Uri.parse(target))){
-                        result=Result.UNCHANGED;
+            boolean retry=false;
+            try{
+                if(RESTORING.get()){
+                    result=Result.RESTORING;
+                    retry=true;
+                }else{
+                    File archive=saveLocal(app,force);
+                    String target=prefs(app).getString("uri","");
+                    if(target.isEmpty())result=Result.LOCAL_ONLY;
+                    else if(!upload){
+                        result=Result.LOCAL_ONLY;
+                        if(uploadPending(app))scheduleUpload(app,target);
+                    }else if(!force&&isRemote(target)&&!online(app)){
+                        result=Result.WAITING_NETWORK;
+                        if(uploadPending(app))scheduleUpload(app,target);
                     }else{
-                        if(RESTORING.get())result=Result.RESTORING;
-                        else if(!target.equals(prefs(app).getString("uri","")))result=Result.DESTINATION_CHANGED;
-                        else{
-                            details=NexoBackupManager.exportToUri(app,db,Uri.parse(target));
-                            prefs(app).edit().putString("fingerprint",before)
-                                .putLong("lastExportAt",details.optLong("createdAt",System.currentTimeMillis()))
-                                .putString("error","").putInt("failures",0).apply();
-                            result=Result.SAVED;
+                        try{
+                            details=saveDestination(app,archive,target,force,checkDestination);
+                            result=details==null?Result.UNCHANGED:Result.SAVED;
+                            synchronized(LOCK){uploadSince=0;}
+                            if(!target.equals(prefs(app).getString("uri","")))result=Result.DESTINATION_CHANGED;
+                        }catch(Exception failure){
+                            message=describe(failure);
+                            Log.w(TAG,"Error al actualizar el archivo elegido",failure);
+                            if(target.equals(prefs(app).getString("uri",""))){
+                                boolean suspicious=failure instanceof ShrunkException;
+                                int failures=prefs(app).getInt("failures",0)+1;
+                                prefs(app).edit().putString("error",message)
+                                    .putInt("failures",suspicious?Math.max(3,failures):failures).apply();
+                                // Un trabajo lo repite Android con espera creciente; el resto se programa aquí.
+                                if(!suspicious){
+                                    if(job==null)scheduleUpload(app,target);
+                                    else retry=true;
+                                }
+                            }
                         }
                     }
                 }
             }catch(Exception failure){
-                message=failure.getMessage()==null?"No se pudo verificar la copia de Nexo.":failure.getMessage();
-                Log.w(TAG,"Error de copia",failure);
-                if(target.equals(prefs(app).getString("uri",""))){
-                    SharedPreferences p=prefs(app);
-                    p.edit().putString("error",message).putInt("failures",p.getInt("failures",0)+1).apply();
-                }
+                message=describe(failure);
+                Log.w(TAG,"Error de copia local",failure);
+                boolean suspicious=failure instanceof ShrunkException;
+                SharedPreferences.Editor edit=prefs(app).edit().putString("localError",message);
+                if(suspicious)edit.putInt("failures",Math.max(3,failureCount(app)));
+                edit.apply();
+                // Con muchos menos datos no se insiste: se espera a otro cambio o a que el usuario lo confirme.
+                if(suspicious)Log.w(TAG,"Copia conservada");
+                else if(job==null)NexoBackupJob.scheduleLocal(app,MAX_QUIET_MS);
+                else retry=true;
             }finally{PENDING.decrementAndGet();}
-            if(callback!=null){
-                Result completed=result;
-                JSONObject info=details;
-                String error=message;
-                new Handler(Looper.getMainLooper()).post(()->callback.finished(completed,info,error));
-            }
+            Result completed=result;
+            JSONObject info=details;
+            String error=message;
+            boolean again=retry;
+            MAIN.post(()->{
+                if(job!=null)job.accept(again);
+                if(callback!=null)callback.finished(completed,info,error);
+                Runnable current=listener;
+                if(current!=null)current.run();
+            });
         });
     }
 
+    private static String describe(Exception failure){
+        return failure.getMessage()==null?"No se pudo verificar la copia de Nexo.":failure.getMessage();
+    }
+
+    // ── Paso 1: copia en el teléfono ─────────────────────────────────
+
+    private static File localFile(Context context){
+        return new File(new File(context.getFilesDir(),LOCAL_DIR),LOCAL_FILE);
+    }
+    /** Copia del teléfono, o null si todavía no hay ninguna. */
+    public static File localCopy(Context context){
+        File file=localFile(context);
+        return file.isFile()?file:null;
+    }
+
+    private static File saveLocal(Context app,boolean force) throws Exception {
+        synchronized(LOCK){
+            dirtySince=0;
+            if(queued!=null){MAIN.removeCallbacks(queued);queued=null;}
+        }
+        File copy=localFile(app),folder=copy.getParentFile();
+        if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("No se pudo crear la carpeta de copias.");
+        cleanLeftovers(app);
+        SharedPreferences p=prefs(app);
+        // La huella se toma antes de copiar: un cambio simultáneo provoca otra copia, nunca se pierde.
+        String before=signature(app);
+        if(copy.isFile()&&before.equals(p.getString("localFingerprint",""))){
+            if(!p.getString("localError","").isEmpty())p.edit().remove("localError").apply();
+            return copy;
+        }
+        File draft=new File(folder,"en-curso.tmp");
+        try{
+            JSONObject info;
+            DatabaseHelper db=new DatabaseHelper(app);
+            try{info=NexoBackupManager.createBackupFile(app,db,draft);}
+            finally{db.close();}
+            NexoBackupManager.inspectFile(draft,true);
+            NexoBackupManager.sync(draft);
+            String hash=info.getString("contentHash");
+            int records=records(info.optJSONObject("stats"));
+            if(copy.isFile()&&hash.equals(p.getString("localHash",""))){
+                identicalRuns++;
+            }else{
+                identicalRuns=0;
+                if(!force&&copy.isFile())requireNotShrunk(records,p.getInt("localRecords",0));
+                // Sustitución atómica: la copia anterior solo desaparece cuando la nueva está completa.
+                if(!draft.renameTo(copy))throw new IOException("No se pudo guardar la copia en el teléfono.");
+            }
+            p.edit().putString("localFingerprint",before).putString("localHash",hash)
+                .putInt("localRecords",records).remove("localError").apply();
+            return copy;
+        }finally{
+            if(draft.exists()&&!draft.delete())Log.w(TAG,"No se pudo borrar el borrador de copia");
+        }
+    }
+
+    private static void requireNotShrunk(int records,int previous) throws ShrunkException {
+        if(previous>=SHRINK_MIN_RECORDS&&records<previous/2)
+            throw new ShrunkException("Nexo tiene ahora muchos menos datos que la copia ("+records+" frente a "+previous+
+                "), así que no se ha sustituido. Si es correcto, pulsa «Crear copia ahora»; si no, restaura la copia.");
+    }
+
+    /** Copias a medias de un proceso que Android cerró. Se respetan las recientes, que pueden estar en uso. */
+    private static void cleanLeftovers(Context app){
+        if(leftoversCleaned)return;
+        leftoversCleaned=true;
+        File[] files=app.getFilesDir().listFiles((dir,name)->
+            name.startsWith("nexo_backup_work_")||name.startsWith("nexo-export-"));
+        if(files==null)return;
+        for(File file:files)
+            if(System.currentTimeMillis()-file.lastModified()>60L*60*1000)NexoBackupManager.deleteTree(file);
+    }
+
+    public static void putStatus(Context context,JSONObject status) throws Exception {
+        File copy=localCopy(context);
+        status.put("localCopyAt",copy==null?0:copy.lastModified());
+        status.put("localError",prefs(context).getString("localError",""));
+        status.put("configured",configured(context));
+        status.put("lastError",lastError(context));
+        status.put("uploadPending",uploadPending(context));
+        status.put("running",isRunning());
+    }
+
+    // ── Paso 2: archivo elegido por el usuario ───────────────────────
+
+    private static boolean uploadPending(Context context){
+        SharedPreferences p=prefs(context);
+        return !p.getString("uri","").isEmpty()&&
+            (p.getLong("lastExportAt",0)==0||!p.getString("localHash","").equals(p.getString("cloudHash","")));
+    }
+
+    private static void scheduleUpload(Context app,String target){
+        long delay;
+        synchronized(LOCK){
+            long now=SystemClock.elapsedRealtime();
+            if(uploadSince==0)uploadSince=now;
+            delay=visible?Math.max(0,Math.min(UPLOAD_DELAY_MS,uploadSince+UPLOAD_MAX_WAIT_MS-now)):0;
+        }
+        NexoBackupJob.scheduleUpload(app,delay,isRemote(target));
+    }
+
+    /** Devuelve null si el archivo elegido ya tenía el mismo contenido. */
+    private static JSONObject saveDestination(Context app,File archive,String target,boolean force,boolean check) throws Exception {
+        SharedPreferences p=prefs(app);
+        Uri uri=Uri.parse(target);
+        if(!force&&!uploadPending(app)&&(!check||accessible(app,uri))){
+            if(!p.getString("error","").isEmpty())p.edit().putString("error","").putInt("failures",0).apply();
+            return null;
+        }
+        JSONObject manifest=NexoBackupManager.inspectFile(archive,true);
+        JSONObject stats=manifest.optJSONObject("stats");
+        int records=records(stats);
+        if(!force)requireNotShrunk(records,p.getInt("cloudRecords",0));
+        NexoBackupManager.exportFile(app,archive,uri);
+        long createdAt=manifest.optLong("createdAt",System.currentTimeMillis());
+        // Si el usuario cambió de archivo durante la escritura, este resultado ya no le corresponde.
+        if(target.equals(p.getString("uri","")))
+            p.edit().putString("cloudHash",p.getString("localHash","")).putInt("cloudRecords",records)
+                .putLong("lastExportAt",createdAt).putString("error","").putInt("failures",0).apply();
+        return new JSONObject().put("ok",true).put("createdAt",createdAt).put("size",archive.length())
+            .put("stats",stats==null?new JSONObject():stats);
+    }
+
+    /** El Cuaderno no cuenta: trae decenas de frases de serie y un Nexo vacío parecería tener datos. */
+    public static int records(JSONObject stats){
+        return stats==null?0:stats.optInt("items")+stats.optInt("lists")+stats.optInt("medications");
+    }
+    private static final class ShrunkException extends IOException {
+        ShrunkException(String message){super(message);}
+    }
+
+    private static boolean isRemote(String target){
+        String authority=Uri.parse(target).getAuthority();
+        return !"com.android.externalstorage.documents".equals(authority)&&
+            !"com.android.providers.downloads.documents".equals(authority);
+    }
+    private static boolean online(Context app){
+        ConnectivityManager manager=(ConnectivityManager)app.getSystemService(Context.CONNECTIVITY_SERVICE);
+        return manager==null||manager.getActiveNetwork()!=null;
+    }
     private static boolean accessible(Context context,Uri uri){
         try(InputStream stream=context.getContentResolver().openInputStream(uri)){
             return stream!=null&&stream.read()!=-1;
         }catch(Exception ignored){return false;}
     }
+
+    // ── Huella barata de los datos ───────────────────────────────────
+
     private static String signature(Context context) throws Exception {
         StringBuilder value=new StringBuilder();
         appendFile(value,"database",context.getDatabasePath(DatabaseHelper.databaseName()));

@@ -38,15 +38,12 @@ public final class NexoBackupManager {
         return "Nexo_Backup_" + stamp + ".nexo";
     }
 
-    /** Writes one complete backup over the selected SAF document and verifies it by read-back. */
-    public static JSONObject exportToUri(Context context, DatabaseHelper db, Uri destination) throws Exception {
+    /** Writes one already verified backup over the selected SAF document and checks it by read-back. */
+    static void exportFile(Context context, File archive, Uri destination) throws Exception {
         File stage = new File(context.getFilesDir(), "nexo-export-" + System.nanoTime());
         if (!stage.mkdirs()) throw new IOException("No se pudo preparar la copia temporal privada.");
-        File archive = new File(stage, "Nexo.nexo");
         File readback = new File(stage, "verificacion.nexo");
         try {
-            JSONObject info = createBackupFile(context, db, archive);
-            inspectFile(archive, true); // Do not touch the only destination before validating the archive.
             try (ParcelFileDescriptor fd = context.getContentResolver().openFileDescriptor(destination, "wt")) {
                 if (fd == null) throw new IOException("No se puede abrir el archivo de destino.");
                 try (InputStream in = new BufferedInputStream(new FileInputStream(archive));
@@ -64,8 +61,6 @@ public final class NexoBackupManager {
             if (!sha256(archive).equals(sha256(readback)))
                 throw new IOException("La ubicación no ha guardado correctamente la copia.");
             inspectFile(readback, true);
-            info.put("ok", true);
-            return info;
         } finally {
             deleteTree(stage);
         }
@@ -88,12 +83,15 @@ public final class NexoBackupManager {
             collectFiles(attachments, attachments, "attachments/", sources);
 
             JSONArray files = new JSONArray();
+            StringBuilder content = new StringBuilder();
             for (EntrySource s : sources) {
                 JSONObject f = new JSONObject();
                 f.put("path", s.entryName);
                 f.put("size", s.file.length());
-                f.put("sha256", sha256(s.file));
+                String fileHash = sha256(s.file);
+                f.put("sha256", fileHash);
                 files.put(f);
+                content.append(s.entryName).append(':').append(fileHash).append('\n');
             }
 
             JSONObject manifest = new JSONObject();
@@ -120,6 +118,9 @@ public final class NexoBackupManager {
             result.put("stats", manifest.getJSONObject("stats"));
             result.put("size", output.length());
             result.put("fileName", output.getName());
+            // Identifica el contenido sin la fecha: dos copias iguales comparten este valor.
+            result.put("contentHash", hex(MessageDigest.getInstance("SHA-256")
+                    .digest(content.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))));
             return result;
         } finally {
             deleteTree(work);
@@ -253,7 +254,12 @@ public final class NexoBackupManager {
         }
     }
 
-    private static JSONObject inspectFile(File archive, boolean verifyHashes) throws Exception {
+    /** Asegura que la copia está en el disco y no solo en memoria. */
+    static void sync(File file) throws IOException {
+        try (RandomAccessFile raw = new RandomAccessFile(file, "rw")) { raw.getFD().sync(); }
+    }
+
+    static JSONObject inspectFile(File archive, boolean verifyHashes) throws Exception {
         try (ZipFile zip = new ZipFile(archive)) {
             ZipEntry manifestEntry = zip.getEntry(MANIFEST_ENTRY);
             if (manifestEntry == null) throw new IOException("No es una copia de Nexo válida");
@@ -428,7 +434,7 @@ public final class NexoBackupManager {
     private static void copyFile(File from, File to) throws IOException { File p=to.getParentFile(); if(p!=null&&!p.exists()&&!p.mkdirs())throw new IOException("No se pudo crear carpeta"); try(InputStream in=new BufferedInputStream(new FileInputStream(from));OutputStream out=new BufferedOutputStream(new FileOutputStream(to))){copy(in,out);} }
     private static void copyTree(File from, File to) throws IOException { if(from.isDirectory()){if(!to.exists()&&!to.mkdirs())throw new IOException("No se pudo restaurar adjuntos");for(File f:safeListFiles(from))copyTree(f,new File(to,f.getName()));}else copyFile(from,to); }
     private static File[] safeListFiles(File dir) { File[] f=dir.listFiles(); return f==null?new File[0]:f; }
-    private static void deleteTree(File f) { if(f==null||!f.exists())return;if(f.isDirectory())for(File c:safeListFiles(f))deleteTree(c); //noinspection ResultOfMethodCallIgnored
+    static void deleteTree(File f) { if(f==null||!f.exists())return;if(f.isDirectory())for(File c:safeListFiles(f))deleteTree(c); //noinspection ResultOfMethodCallIgnored
         f.delete(); }
     private static void deleteIfExists(File f) { if(f.exists()) { //noinspection ResultOfMethodCallIgnored
         f.delete(); } }
