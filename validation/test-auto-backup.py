@@ -30,7 +30,8 @@ checks = {
     "Formato anterior válido sin chat": 'FORMAT_VERSION = 1' in manager and 'DB_ENTRY = "database/nexo.db"' in manager,
     "Vigilancia de cualquier escritura en SQLite": "NexoAutoBackup.watch(context)" in db and "FileObserver.MODIFY" in auto,
     "Trabajo de copia declarado": '".backup.NexoBackupJob"' in manifest and "setPersisted(true)" in job,
-    "Restaurar una versión del teléfono": "inspectBackupVersion(String id)" in app and "NexoNative.inspectBackupVersion(" in ui,
+    "Restaurar la copia del teléfono": "inspectLocalBackup()" in app and "NexoNative.inspectLocalBackup(" in ui,
+    "Una sola copia que se sobrescribe": 'LOCAL_FILE="Nexo.nexo"' in auto and "draft.renameTo(copy)" in auto,
     "Un Nexo vacío no sustituye una copia completa": "ShrunkException" in auto,
     "Sin servicios Connect": "NexoConnectInboxNoticeJob" not in manifest,
 }

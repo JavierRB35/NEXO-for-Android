@@ -2,7 +2,7 @@
 window.NexoProductCatalog = {
   "schemaVersion": 1,
   "versionName": "3.10.0",
-  "releaseNotes": "Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. En Ajustes puedes volver a una versión anterior. Actualización opcional.",
+  "releaseNotes": "Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. Siempre sobrescribe el mismo archivo, sin acumular copias. Actualización opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [

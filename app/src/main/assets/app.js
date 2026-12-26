@@ -3313,43 +3313,24 @@ function reviewInboxCapture(id){
 function backupStatLine(stats){
   const parts=[];if(Number(stats.items||0))parts.push(`${stats.items} elementos`);if(Number(stats.journal||0))parts.push(`${stats.journal} en Cuaderno`);if(Number(stats.lists||0))parts.push(`${stats.lists} listas`);if(Number(stats.attachments||0))parts.push(`${stats.attachments} adjuntos`);return parts.length?parts.join(' · '):'Sin datos guardados todavía';
 }
-function backupSizeText(bytes){
-  const mb=Number(bytes||0)/1048576;
-  return `${mb.toLocaleString('es-ES',{maximumFractionDigits:mb<10?1:0})} MB`;
-}
 function backupLiveHtml(b){
-  const versions=Array.isArray(b.versions)?b.versions:[],latest=versions[0],last=Number(b.lastExportAt||0),configured=!!b.configured;
+  const local=Number(b.localCopyAt||0),last=Number(b.lastExportAt||0),configured=!!b.configured;
   const localError=String(b.localError||''),remoteError=String(b.lastError||'');
   const remote=!configured?'Sin destino configurado: elige dónde guardar la copia.'
     :b.uploadPending?(last?`Pendiente de actualizar. Última copia: ${esc(fmtDate(last,true))}`:'Pendiente de la primera copia.')
     :`Al día. Última copia verificada: ${esc(fmtDate(last,true))}`;
-  return `<div class="small muted"><b>En este teléfono:</b> ${latest?esc(fmtDate(Number(latest.createdAt),true)):'aún no hay ninguna copia.'}</div>
+  return `<div class="small muted"><b>En este teléfono:</b> ${local?`copia del ${esc(fmtDate(local,true))}`:'aún no hay ninguna copia.'}</div>
     <div class="small muted"><b>En el archivo elegido:</b> ${remote}</div>
     ${b.running?'<div class="small muted">Creando y comprobando la copia…</div>':''}
     ${localError?`<div class="family-sync-warning">La copia en el teléfono necesita atención: ${esc(localError)}</div>`:''}
     ${remoteError?`<div class="family-sync-warning">El archivo elegido necesita atención: ${esc(remoteError)}</div>`:''}
     <div class="small muted">${esc(backupStatLine(b.stats||{}))}</div>`;
 }
-function backupVersionsHtml(b){
-  const versions=Array.isArray(b.versions)?b.versions:[];
-  if(!versions.length)return '<div class="small muted">Aparecerán aquí después del primer cambio.</div>';
-  return `<details class="backup-versions"><summary>Ver ${versions.length===1?'1 versión':`${versions.length} versiones`} · ${esc(backupSizeText(b.versionsBytes))}</summary>
-    <ul>${versions.map(v=>`<li><span>${esc(fmtDate(Number(v.createdAt),true))}</span><button type="button" class="secondary-button" data-backup-version="${escAttr(v.id)}" aria-label="Restaurar la versión del ${escAttr(fmtDate(Number(v.createdAt),true))}">Restaurar</button></li>`).join('')}</ul></details>`;
-}
-function bindBackupVersions(){
-  $$('[data-backup-version]').forEach(button=>button.addEventListener('click',()=>{
-    toast('Comprobando esa versión…');NexoNative.inspectBackupVersion(button.dataset.backupVersion);
-  }));
-}
 function refreshBackupStatus(){
-  const live=$('#backupLive'),versions=$('#backupVersions');
-  if(!live||!versions||state.screen!=='panel'||state.lastPanel!=='backup')return;
-  // Solo se cambian estos bloques: el formulario de Nexo Familia puede estar a medio escribir.
-  const b=parseNative(NexoNative.getBackupStatus(),{}),open=!!versions.querySelector('details[open]');
-  live.innerHTML=backupLiveHtml(b);
-  versions.innerHTML=backupVersionsHtml(b);
-  if(open)versions.querySelector('details')?.setAttribute('open','');
-  bindBackupVersions();
+  const live=$('#backupLive');
+  if(!live||state.screen!=='panel'||state.lastPanel!=='backup')return;
+  // Solo se cambia este bloque: el formulario de Nexo Familia puede estar a medio escribir.
+  live.innerHTML=backupLiveHtml(parseNative(NexoNative.getBackupStatus(),{}));
 }
 function renderBackupPanel(){
   const b=parseNative(NexoNative.getBackupStatus(),{}),restored=Number(b.lastRestoreAt||0);
@@ -3399,7 +3380,7 @@ function renderBackupPanel(){
     <div class="backup-card">
       <div class="backup-icon"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-share"></use></svg></div>
       <div class="backup-copy"><strong>Copia automática tras cada cambio</strong>
-        <p>Nexo guarda una copia en el teléfono a los pocos segundos de cada cambio. Después, Nexo actualizará el mismo archivo <b>.nexo</b> que elijas, por ejemplo en Google Drive. Si no hay conexión, lo hará cuando vuelva.</p>
+        <p>A los pocos segundos de cada cambio, Nexo sustituye la copia del teléfono por la nueva. Después, Nexo actualizará el mismo archivo <b>.nexo</b> que elijas, por ejemplo en Google Drive. Si no hay conexión, lo hará cuando vuelva.</p>
         <p>Incluye tus datos y adjuntos. <strong>Los audios se exportan por separado.</strong></p>
         <div id="backupLive">${backupLiveHtml(b)}</div>
       </div>
@@ -3408,16 +3389,12 @@ function renderBackupPanel(){
         <button id="backupExportBtn" class="primary-button">${configured?'Crear copia ahora':'Configurar copia'}</button>
       </div>
     </div>
-    <div class="backup-card">
-      <div class="backup-icon"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-history"></use></svg></div>
-      <div class="backup-copy"><strong>Versiones guardadas en el teléfono</strong><p>Para volver a un momento anterior si borras o cambias algo sin querer. Desaparecen si desinstalas Nexo.</p><div id="backupVersions">${backupVersionsHtml(b)}</div></div>
-    </div>
-    <div class="backup-card"><div class="backup-icon"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-download"></use></svg></div><div class="backup-copy"><strong>Restaurar copia</strong><p>Selecciona un archivo <b>.nexo</b> desde el teléfono, la nube, USB u otra ubicación disponible.</p><div class="small muted">${restored?`Última restauración: ${esc(fmtDate(restored,true))}`:'La restauración sustituye el contenido actual por el de la copia.'}</div></div><button id="backupRestoreBtn" class="secondary-button">Restaurar copia</button></div>
+    <div class="backup-card"><div class="backup-icon"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-download"></use></svg></div><div class="backup-copy"><strong>Restaurar copia</strong><p>Selecciona un archivo <b>.nexo</b> desde el teléfono, la nube, USB u otra ubicación disponible.</p><div class="small muted">${restored?`Última restauración: ${esc(fmtDate(restored,true))}`:'La restauración sustituye el contenido actual por el de la copia.'}</div></div><div class="backup-actions"><button id="backupRestoreBtn" class="secondary-button">Elegir un archivo</button><button id="backupRestoreLocalBtn" class="secondary-button">Usar la copia del teléfono</button></div></div>
     ${familyCard}
     <div class="backup-security"><strong>Seguridad de la vinculación</strong><p>Nexo usa Supabase Auth como un usuario normal de Nexo Familia. Supabase aplica los mismos permisos y reglas RLS que en la aplicación familiar.</p></div>
   </div>`;
 
-  bindBackupVersions();
+  $('#backupRestoreLocalBtn').addEventListener('click',()=>{toast('Comprobando la copia del teléfono…');NexoNative.inspectLocalBackup();});
   $('#backupChooseBtn').addEventListener('click',()=>{NexoNative.chooseBackupLocation();});
   $('#backupExportBtn').addEventListener('click',()=>{toast(configured?'Comprobando la copia en el archivo elegido…':'Elige dónde guardar la copia.');NexoNative.exportBackup();});
   $('#backupRestoreBtn').addEventListener('click',()=>{toast('Selecciona una copia .nexo para revisarla antes de restaurar.');NexoNative.chooseBackupRestore();});

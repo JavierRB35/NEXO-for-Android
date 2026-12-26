@@ -13,7 +13,6 @@ import android.util.Log;
 
 import com.jruiz.nexo.data.DatabaseHelper;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -21,10 +20,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,7 +30,7 @@ import java.util.function.Consumer;
 
 /**
  * Copia automática en dos pasos tras cada cambio en la base de datos:
- * 1) una versión nueva y verificada en el almacenamiento privado, con historial;
+ * 1) una copia verificada en el almacenamiento privado, siempre sobre el mismo archivo;
  * 2) la misma copia sobre el único documento elegido por el usuario (por ejemplo en Google Drive).
  * Todas las escrituras van en serie, las valida NexoBackupManager y nunca incluyen credenciales.
  */
@@ -45,9 +41,7 @@ public final class NexoAutoBackup {
     private static final String TAG="NexoAutoBackup";
     private static final String PREFS="nexo_backup";
     private static final String LOCAL_DIR="auto_backups";
-    private static final String LOCAL_PREFIX="Nexo_";
-    private static final String LOCAL_SUFFIX=".nexo";
-    private static final long MAX_LOCAL_BYTES=200L*1024*1024;
+    private static final String LOCAL_FILE="Nexo.nexo";
 
     /** Pausa tras el último cambio, para agrupar lo que se escribe seguido. */
     private static final long QUIET_MS=3_000L;
@@ -85,7 +79,7 @@ public final class NexoAutoBackup {
     public static String lastError(Context context){return prefs(context).getString("error","");}
     public static int failureCount(Context context){return prefs(context).getInt("failures",0);}
     public static void restored(Context context){
-        prefs(context).edit().remove("localFingerprint").remove("localHash").remove("cloudHash").remove("cloudRecords")
+        prefs(context).edit().remove("localFingerprint").remove("localHash").remove("cloudHash").remove("cloudRecords").remove("localRecords")
             .putLong("lastExportAt",0).putString("error","").putInt("failures",0).apply();
     }
 
@@ -174,7 +168,7 @@ public final class NexoAutoBackup {
                     result=Result.RESTORING;
                     retry=true;
                 }else{
-                    File archive=saveLocal(app);
+                    File archive=saveLocal(app,force);
                     String target=prefs(app).getString("uri","");
                     if(target.isEmpty())result=Result.LOCAL_ONLY;
                     else if(!upload){
@@ -209,8 +203,13 @@ public final class NexoAutoBackup {
             }catch(Exception failure){
                 message=describe(failure);
                 Log.w(TAG,"Error de copia local",failure);
-                prefs(app).edit().putString("localError",message).apply();
-                if(job==null)NexoBackupJob.scheduleLocal(app,MAX_QUIET_MS);
+                boolean suspicious=failure instanceof ShrunkException;
+                SharedPreferences.Editor edit=prefs(app).edit().putString("localError",message);
+                if(suspicious)edit.putInt("failures",Math.max(3,failureCount(app)));
+                edit.apply();
+                // Con muchos menos datos no se insiste: se espera a otro cambio o a que el usuario lo confirme.
+                if(suspicious)Log.w(TAG,"Copia conservada");
+                else if(job==null)NexoBackupJob.scheduleLocal(app,MAX_QUIET_MS);
                 else retry=true;
             }finally{PENDING.decrementAndGet();}
             Result completed=result;
@@ -230,24 +229,31 @@ public final class NexoAutoBackup {
         return failure.getMessage()==null?"No se pudo verificar la copia de Nexo.":failure.getMessage();
     }
 
-    // ── Paso 1: versión local ────────────────────────────────────────
+    // ── Paso 1: copia en el teléfono ─────────────────────────────────
 
-    private static File saveLocal(Context app) throws Exception {
+    private static File localFile(Context context){
+        return new File(new File(context.getFilesDir(),LOCAL_DIR),LOCAL_FILE);
+    }
+    /** Copia del teléfono, o null si todavía no hay ninguna. */
+    public static File localCopy(Context context){
+        File file=localFile(context);
+        return file.isFile()?file:null;
+    }
+
+    private static File saveLocal(Context app,boolean force) throws Exception {
         synchronized(LOCK){
             dirtySince=0;
             if(queued!=null){MAIN.removeCallbacks(queued);queued=null;}
         }
-        File folder=new File(app.getFilesDir(),LOCAL_DIR);
+        File copy=localFile(app),folder=copy.getParentFile();
         if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("No se pudo crear la carpeta de copias.");
         cleanLeftovers(app);
         SharedPreferences p=prefs(app);
         // La huella se toma antes de copiar: un cambio simultáneo provoca otra copia, nunca se pierde.
         String before=signature(app);
-        List<File> versions=localFiles(app);
-        File latest=versions.isEmpty()?null:versions.get(0);
-        if(latest!=null&&before.equals(p.getString("localFingerprint",""))){
+        if(copy.isFile()&&before.equals(p.getString("localFingerprint",""))){
             if(!p.getString("localError","").isEmpty())p.edit().remove("localError").apply();
-            return latest;
+            return copy;
         }
         File draft=new File(folder,"en-curso.tmp");
         try{
@@ -258,22 +264,27 @@ public final class NexoAutoBackup {
             NexoBackupManager.inspectFile(draft,true);
             NexoBackupManager.sync(draft);
             String hash=info.getString("contentHash");
-            if(latest!=null&&hash.equals(p.getString("localHash",""))){
+            int records=records(info.optJSONObject("stats"));
+            if(copy.isFile()&&hash.equals(p.getString("localHash",""))){
                 identicalRuns++;
             }else{
                 identicalRuns=0;
-                // Si el reloj del teléfono retrocede, la copia nueva sigue siendo la primera de la lista.
-                long createdAt=latest==null?info.getLong("createdAt"):Math.max(info.getLong("createdAt"),createdAt(latest)+1);
-                File version=new File(folder,LOCAL_PREFIX+createdAt+LOCAL_SUFFIX);
-                if(!draft.renameTo(version))throw new IOException("No se pudo guardar la copia en el teléfono.");
-                latest=version;
-                prune(app);
+                if(!force&&copy.isFile())requireNotShrunk(records,p.getInt("localRecords",0));
+                // Sustitución atómica: la copia anterior solo desaparece cuando la nueva está completa.
+                if(!draft.renameTo(copy))throw new IOException("No se pudo guardar la copia en el teléfono.");
             }
-            p.edit().putString("localFingerprint",before).putString("localHash",hash).remove("localError").apply();
-            return latest;
+            p.edit().putString("localFingerprint",before).putString("localHash",hash)
+                .putInt("localRecords",records).remove("localError").apply();
+            return copy;
         }finally{
             if(draft.exists()&&!draft.delete())Log.w(TAG,"No se pudo borrar el borrador de copia");
         }
+    }
+
+    private static void requireNotShrunk(int records,int previous) throws ShrunkException {
+        if(previous>=SHRINK_MIN_RECORDS&&records<previous/2)
+            throw new ShrunkException("Nexo tiene ahora muchos menos datos que la copia ("+records+" frente a "+previous+
+                "), así que no se ha sustituido. Si es correcto, pulsa «Crear copia ahora»; si no, restaura la copia.");
     }
 
     /** Copias a medias de un proceso que Android cerró. Se respetan las recientes, que pueden estar en uso. */
@@ -287,51 +298,9 @@ public final class NexoAutoBackup {
             if(System.currentTimeMillis()-file.lastModified()>60L*60*1000)NexoBackupManager.deleteTree(file);
     }
 
-    private static long createdAt(File version){
-        String name=version.getName();
-        try{return Long.parseLong(name.substring(LOCAL_PREFIX.length(),name.length()-LOCAL_SUFFIX.length()));}
-        catch(RuntimeException ignored){return 0;}
-    }
-    /** De más nueva a más antigua. */
-    private static List<File> localFiles(Context app){
-        File[] files=new File(app.getFilesDir(),LOCAL_DIR).listFiles((dir,name)->
-            name.startsWith(LOCAL_PREFIX)&&name.endsWith(LOCAL_SUFFIX));
-        List<File> versions=files==null?new ArrayList<>():new ArrayList<>(Arrays.asList(files));
-        versions.sort((a,b)->Long.compare(createdAt(b),createdAt(a)));
-        return versions;
-    }
-    private static void prune(Context app){
-        List<File> files=localFiles(app);
-        List<BackupRetention.Version> versions=new ArrayList<>();
-        long used=0;
-        for(File file:files){
-            versions.add(new BackupRetention.Version(createdAt(file),file.length()));
-            used+=file.length();
-        }
-        // Nunca más de una cuarta parte del espacio disponible.
-        long budget=Math.min(MAX_LOCAL_BYTES,(app.getFilesDir().getUsableSpace()+used)/4);
-        List<BackupRetention.Version> expired=
-            BackupRetention.expired(versions,System.currentTimeMillis(),ZoneId.systemDefault(),budget);
-        for(int i=0;i<files.size();i++)
-            if(expired.contains(versions.get(i))&&!files.get(i).delete())Log.w(TAG,"No se pudo retirar una copia antigua");
-    }
-
-    /** Versión local pedida desde la interfaz, o null si ya no existe. */
-    public static File version(Context context,String id){
-        for(File file:localFiles(context))if(file.getName().equals(id))return file;
-        return null;
-    }
-
     public static void putStatus(Context context,JSONObject status) throws Exception {
-        List<File> files=localFiles(context);
-        JSONArray versions=new JSONArray();
-        long bytes=0;
-        for(File file:files){
-            versions.put(new JSONObject().put("id",file.getName()).put("createdAt",createdAt(file)).put("size",file.length()));
-            bytes+=file.length();
-        }
-        status.put("versions",versions);
-        status.put("versionsBytes",bytes);
+        File copy=localCopy(context);
+        status.put("localCopyAt",copy==null?0:copy.lastModified());
         status.put("localError",prefs(context).getString("localError",""));
         status.put("configured",configured(context));
         status.put("lastError",lastError(context));
@@ -367,10 +336,8 @@ public final class NexoAutoBackup {
         }
         JSONObject manifest=NexoBackupManager.inspectFile(archive,true);
         JSONObject stats=manifest.optJSONObject("stats");
-        int records=records(stats),previous=p.getInt("cloudRecords",0);
-        if(!force&&previous>=SHRINK_MIN_RECORDS&&records<previous/2)
-            throw new ShrunkException("Nexo tiene ahora muchos menos datos que esa copia ("+records+" frente a "+previous+
-                "), así que no se ha sustituido. Si es correcto, pulsa «Crear copia ahora»; si no, restaura una copia.");
+        int records=records(stats);
+        if(!force)requireNotShrunk(records,p.getInt("cloudRecords",0));
         NexoBackupManager.exportFile(app,archive,uri);
         long createdAt=manifest.optLong("createdAt",System.currentTimeMillis());
         // Si el usuario cambió de archivo durante la escritura, este resultado ya no le corresponde.

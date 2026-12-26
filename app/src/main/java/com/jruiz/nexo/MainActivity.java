@@ -2703,10 +2703,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void exportBackup() { chooseBackupExport(); }
         @JavascriptInterface public void chooseBackupLocation() { MainActivity.this.chooseBackupLocation(); }
         @JavascriptInterface public void chooseBackupRestore() { MainActivity.this.chooseBackupRestore(); }
-        @JavascriptInterface public void inspectBackupVersion(String id) {
-            java.io.File version=NexoAutoBackup.version(MainActivity.this,id);
-            if(version==null)jsCallback("onBackupError","Esa versión ya no está disponible.");
-            else inspectBackup(Uri.fromFile(version));
+        @JavascriptInterface public void inspectLocalBackup() {
+            java.io.File copy=NexoAutoBackup.localCopy(MainActivity.this);
+            if(copy==null)jsCallback("onBackupError","Todavía no hay ninguna copia en el teléfono.");
+            else inspectBackup(Uri.fromFile(copy));
         }
         @JavascriptInterface public void confirmRestoreBackup() { MainActivity.this.confirmRestoreBackup(); }
         @JavascriptInterface public String getRecordingStatus() { return RecordingService.status().toString(); }

@@ -18,7 +18,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.jruiz.nexo.MainActivity;
 import com.jruiz.nexo.data.DatabaseHelper;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -27,9 +26,6 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.InputStream;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -51,7 +47,7 @@ public class AutoBackupDeviceTest {
         settle();
         app.getSystemService(JobScheduler.class).cancel(NexoBackupJob.UPLOAD_JOB_ID);
         app.getContentResolver().call(FakeCloudProvider.DOCUMENT,"reset",null,null);
-        for(JSONObject version:versions())assertTrue(NexoAutoBackup.version(app,version.getString("id")).delete());
+        if(NexoAutoBackup.localCopy(app)!=null)assertTrue(NexoAutoBackup.localCopy(app).delete());
         prefs.edit().clear().commit();
     }
     @After public void tearDown() throws Exception {
@@ -59,23 +55,24 @@ public class AutoBackupDeviceTest {
         db.close();
     }
 
-    @Test public void cadaCambioCreaUnaVersionSinAbrirNada() throws Exception {
+    @Test public void cadaCambioSustituyeLaMismaCopia() throws Exception {
         note("Primera");
-        await("La primera nota no se copió sola",40,()->versions().size()==1);
+        await("La primera nota no se copió sola",40,()->localRecords()==1);
         note("Segunda");
-        await("La segunda nota no se copió sola",40,()->versions().size()==2);
-        assertEquals(2,records(versionFile(0)));
-        assertEquals("La versión anterior se conserva",1,records(versionFile(1)));
+        await("La segunda nota no se copió sola",40,()->localRecords()==2);
         settle();
-        assertEquals("Sin cambios no hay copias nuevas",2,versions().size());
+        String[] files=NexoAutoBackup.localCopy(app).getParentFile().list();
+        assertArrayEquals("Solo puede haber un archivo",new String[]{"Nexo.nexo"},files);
     }
 
-    @Test public void escribirLoMismoNoLlenaElHistorial() throws Exception {
+    @Test public void escribirLoMismoNoRepiteLaCopia() throws Exception {
         note("Igual");
-        await("Falta la copia",40,()->versions().size()==1);
+        await("Falta la copia",40,()->localRecords()==1);
+        settle();
+        long saved=NexoAutoBackup.localCopy(app).lastModified();
         db.getWritableDatabase().execSQL("UPDATE items SET title=title");
         settle();
-        assertEquals(1,versions().size());
+        assertEquals(saved,NexoAutoBackup.localCopy(app).lastModified());
     }
 
     @Test public void elArchivoElegidoSeActualizaSolo() throws Exception {
@@ -92,7 +89,7 @@ public class AutoBackupDeviceTest {
         destination(0);
         network(false);
         note("En el avión");
-        await("Sin conexión también hay copia local",40,()->versions().size()==1);
+        await("Sin conexión también hay copia local",40,()->localRecords()==1);
         assertEquals(NexoAutoBackup.Result.WAITING_NETWORK,backup(false));
         assertEquals(-1,cloudRecords());
         assertTrue(status().getBoolean("uploadPending"));
@@ -109,7 +106,7 @@ public class AutoBackupDeviceTest {
         app.getContentResolver().call(FakeCloudProvider.DOCUMENT,"break",null,null);
         note("Con fallo");
         await("El fallo no quedó registrado",120,()->!NexoAutoBackup.lastError(app).isEmpty());
-        assertEquals("La copia local no depende del destino",1,versions().size());
+        assertEquals("La copia local no depende del destino",1,localRecords());
         app.getContentResolver().call(FakeCloudProvider.DOCUMENT,"repair",null,null);
         await("No se reintentó",180,()->cloudRecords()==1);
         await("El aviso debe desaparecer",10,()->NexoAutoBackup.lastError(app).isEmpty());
@@ -122,53 +119,49 @@ public class AutoBackupDeviceTest {
         assertEquals(30,cloudRecords());
         db.getWritableDatabase().execSQL("DELETE FROM items");
         backup(false);
-        assertEquals("La copia buena sigue intacta",30,cloudRecords());
-        assertFalse(NexoAutoBackup.lastError(app).isEmpty());
+        assertEquals("La copia buena del destino sigue intacta",30,cloudRecords());
+        assertEquals("La del teléfono también",30,localRecords());
+        assertFalse(status().getString("localError").isEmpty());
         assertEquals("El usuario puede confirmarlo",NexoAutoBackup.Result.SAVED,backup(true));
         assertEquals(0,cloudRecords());
+        assertEquals("",status().getString("localError"));
     }
 
-    @Test public void restaurarUnaVersionDevuelveLoBorrado() throws Exception {
-        note("Importante");
+    @Test public void elegirUnaCopiaLlenaDesdeUnNexoVacioNoLaBorra() throws Exception {
+        destination(0);
+        for(int i=0;i<30;i++)note("Nota "+i);
+        backup(true);
+        db.getWritableDatabase().execSQL("DELETE FROM items");
+        backup(true); // Copia del teléfono casi vacía, como tras instalar de nuevo.
+        prefs.edit().remove("cloudHash").putLong("lastExportAt",0).commit();
+        destination(500);
+        backup(false);
+        assertFalse(NexoAutoBackup.lastError(app).isEmpty());
+        assertTrue(status().getBoolean("uploadPending"));
+    }
+
+    @Test public void restaurarLaCopiaDevuelveLoBorrado() throws Exception {
+        for(int i=0;i<30;i++)note("Importante "+i);
         backup(false);
         db.getWritableDatabase().execSQL("DELETE FROM items");
-        backup(false);
-        File version=NexoAutoBackup.version(app,versions().get(versions().size()-1).getString("id"));
         NexoAutoBackup.setRestoring(true);
         try{
-            NexoBackupManager.restoreFromUri(app,db,Uri.fromFile(version));
+            NexoBackupManager.restoreFromUri(app,db,Uri.fromFile(NexoAutoBackup.localCopy(app)));
             NexoAutoBackup.restored(app);
         }finally{NexoAutoBackup.setRestoring(false);}
-        assertEquals(1,db.getBackupStats().getInt("items"));
-        assertTrue("Restaurar no borra el historial",versions().size()>=2);
-        int before=versions().size();
+        assertEquals(30,db.getBackupStats().getInt("items"));
         note("Después de restaurar");
-        await("Tras restaurar se siguen haciendo copias",40,()->versions().size()>before);
+        await("Tras restaurar se siguen haciendo copias",40,()->localRecords()==31);
     }
 
     @Test public void abrirYCerrarNexoFunciona() throws Exception {
         note("Al abrir");
         Intent open=new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         android.app.Activity activity=InstrumentationRegistry.getInstrumentation().startActivitySync(open);
-        await("Al abrir debe haber copia",40,()->!versions().isEmpty());
+        await("Al abrir debe haber copia",40,()->NexoAutoBackup.localCopy(app)!=null);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(activity::finish);
         settle();
         assertEquals("",status().getString("localError"));
-    }
-
-    @Test public void retencionPorHorasYDias(){
-        long now=1_790_000_000_000L,minute=60_000L;
-        List<BackupRetention.Version> all=new ArrayList<>();
-        for(long age=0;age<40L*24*60;age+=10)all.add(new BackupRetention.Version(now-age*minute,1));
-        List<BackupRetention.Version> kept=new ArrayList<>(all);
-        kept.removeAll(BackupRetention.expired(all,now,ZoneId.of("Europe/Madrid"),Long.MAX_VALUE));
-        assertEquals("Las 20 últimas seguidas",all.subList(0,20),kept.subList(0,20));
-        assertTrue("Total razonable: "+kept.size(),kept.size()>=90&&kept.size()<=100);
-        long oldest=(now-kept.get(kept.size()-1).createdAt)/(24*60*minute);
-        assertTrue("Cubre un mes: "+oldest,oldest>=28&&oldest<=30);
-        kept=new ArrayList<>(all);
-        kept.removeAll(BackupRetention.expired(all,now,ZoneId.of("Europe/Madrid"),0));
-        assertEquals("Aunque falte espacio quedan tres",all.subList(0,3),kept);
     }
 
     // ── Ayudas ───────────────────────────────────────────────────────
@@ -186,17 +179,9 @@ public class AutoBackupDeviceTest {
         NexoAutoBackup.putStatus(app,status);
         return status;
     }
-    private List<JSONObject> versions() throws Exception {
-        JSONArray array=status().getJSONArray("versions");
-        List<JSONObject> list=new ArrayList<>();
-        for(int i=0;i<array.length();i++)list.add(array.getJSONObject(i));
-        return list;
-    }
-    private File versionFile(int index) throws Exception {
-        return NexoAutoBackup.version(app,versions().get(index).getString("id"));
-    }
-    private int records(File file) throws Exception {
-        return NexoAutoBackup.records(NexoBackupManager.inspectFile(file,true).getJSONObject("stats"))-otherRecords();
+    private int localRecords() throws Exception {
+        File copy=NexoAutoBackup.localCopy(app);
+        return copy==null?-1:NexoAutoBackup.records(NexoBackupManager.inspectFile(copy,true).getJSONObject("stats"))-otherRecords();
     }
     private int cloudRecords() throws Exception {
         try(InputStream in=app.getContentResolver().openInputStream(FakeCloudProvider.DOCUMENT)){

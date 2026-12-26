@@ -4,7 +4,7 @@ Nexo es una aplicación Android **local-first** para organizar agenda, tareas, r
 
 Esta versión corresponde a **Nexo 3.10.0**, `versionCode 198`, `applicationId com.jruiz.nexo` y base de datos local `nexo.db` esquema **35**.
 
-**Nuevo en 3.10.0:** Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. En Ajustes puedes volver a una versión anterior. Actualización opcional.
+**Nuevo en 3.10.0:** Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. Siempre sobrescribe el mismo archivo, sin acumular copias. Actualización opcional.
 
 **Nuevo en 3.8.4:** Nexo recuerda el tema elegido al volver a abrir la app. El modo Noche mejora el contraste en formularios y ajustes. Las cabeceras de los editores tienen más espacio y el logo está centrado en el icono de inicio. Actualización opcional.
 

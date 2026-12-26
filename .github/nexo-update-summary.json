@@ -1,4 +1,4 @@
 {
   "versionName": "3.10.0",
-  "notes": "Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. En Ajustes puedes volver a una versión anterior. Actualización opcional."
+  "notes": "Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. Siempre sobrescribe el mismo archivo, sin acumular copias. Actualización opcional."
 }
