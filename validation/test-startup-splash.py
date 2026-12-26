@@ -45,7 +45,7 @@ assert 'startupWeatherReady:true' not in js, 'No fingir que la consulta terminó
 assert 'onHeaderWeather(raw)' in js
 assert "if(source!=='startup')renderToday();" in js
 assert 'NexoNative.onStartupReadyForUpdates?.()' in js, 'La búsqueda de actualizaciones continúa'
-assert 'NexoAutoBackup.backupAsync(this,db,false' in java, 'La copia automática continúa'
+assert 'NexoAutoBackup.backupAsync(this,false' in java, 'La copia automática continúa'
 
 # El escaneo nativo es best-effort: cada fuente puede fallar y el callback final siempre sale.
 assert 'private boolean startStartupInboxScan()' in java
