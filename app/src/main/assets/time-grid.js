@@ -94,7 +94,7 @@
     return [status,subcategory||categoryLabel(item.category)].filter(Boolean).join(' · ');
   }
   function fullLabel(item){
-    return [item.title,fmtDueItem(item),categoryLabel(item.category),subtitle(item),
+    return [item.title,item.shareFrom?'Compartida por '+item.shareFrom:'',fmtDueItem(item),categoryLabel(item.category),subtitle(item),
       item.locationText||item.mapsUrl||'',item.body||'',
       item.recurrence&&item.recurrence!=='none'?'Recurrente':'',
       item.hasReminder?'Con aviso':'',Number(item.linkCount)>0?item.linkCount+' vínculos':''].filter(Boolean).join(' · ');
@@ -104,7 +104,8 @@
     // Lo demás se consulta en la ficha completa al pulsar: sin avatares,
     // ubicación, descripción, avisos ni marcadores de recurrencia.
     const optionalChip=height>=100&&width>34?'<span class="tgv-event-status">'+esc(subtitle(item))+'</span>':'';
-    return '<span class="tgv-event-time">'+hhmm(row.start)+' – '+hhmm(row.end)+'</span>'+
+    return '<span class="tgv-event-time">'+hhmm(row.start)+' – '+hhmm(row.end)+
+      (item.shareFrom?'<span class="tgv-event-shared"> · Compartida por '+esc(item.shareFrom)+'</span>':'')+'</span>'+
       '<span class="tgv-event-title">'+uiIcon(icon)+'<strong>'+esc(item.title||'Evento')+'</strong></span>'+
       optionalChip;
   }

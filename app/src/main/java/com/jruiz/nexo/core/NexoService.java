@@ -295,6 +295,7 @@ public class NexoService {
                 next.put("recurrenceUntil",nextUntil);
                 next.put("source","recurrence-split");
                 long newId=db.insertItem(next);
+                db.inheritShare(seriesId,newId,occurrenceAt);
                 for(int i=0;i<reminders.length();i++){
                     JSONObject r=reminders.optJSONObject(i); if(r==null)continue;
                     long key=db.findNextOccurrence(newId,System.currentTimeMillis()-1); if(key<=0)continue;

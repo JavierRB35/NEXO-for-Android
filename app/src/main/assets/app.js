@@ -798,7 +798,7 @@ function homeUpcomingCard(item){
     :'';
   return '<button type="button" class="upcoming-card upcoming-card--link '+(past?'upcoming-card--past ':'')+(done?'upcoming-card--completed':'')+'" style="--event-category-color:'+familyCategoryColor(isVehicleReservation(item)?'Vehículos / ITV':item.category)+'" data-home-event="'+id+'" data-home-occurrence="'+occ+'" data-home-recurring="'+(recurring?'1':'0')+'">'+
     '<span class="date-tile '+(hasDate?'':'date-tile--undated')+'"><span class="date-tile__weekday">'+esc(weekday)+'</span><strong>'+(hasDate?String(d.getDate()).padStart(2,'0'):'—')+'</strong><small>'+esc(month)+'</small></span>'+
-    '<span class="upcoming-card__body"><strong class="upcoming-title">'+esc(title)+'</strong>'+ (statusText?'<span class="event-status-label">'+esc(statusText)+'</span>':'')+
+    '<span class="upcoming-card__body"><strong class="upcoming-title">'+esc(title)+'</strong>'+(item.shareFrom?'<span class="share-chip">'+uiIcon('share')+'Compartida por '+esc(item.shareFrom)+'</span>':'')+ (statusText?'<span class="event-status-label">'+esc(statusText)+'</span>':'')+
       (item.locationText?'<span class="upcoming-card__location">'+uiIcon('pin')+esc(item.locationText)+'</span>':'')+
       (description&&description!==title?'<span class="upcoming-card__note" title="'+escAttr(description)+'">'+esc(description)+'</span>':'')+
       '<span class="upcoming-category-pill">'+uiIcon(icon)+esc(isVehicleReservation(item)?'Reserva coche':categoryLabel(item.category))+'</span></span>'+
@@ -1672,10 +1672,12 @@ function calendarMonthItemLabel(item){
   return person?.name?label+' · '+person.name:label;
 }
 function calendarMarkerHtml(item){
-  if(isVehicleReservation(item))return '<span class="calendar-category-marker calendar-event-vehicle" style="--event-category-color:'+familyCategoryColor('Vehículos / ITV')+'" title="Reserva de coche" aria-hidden="true">'+uiIcon('car')+'</span>';
+  // La rayita distingue las citas que comparte la otra persona, no las propias.
+  const shared=item.shareFrom?' calendar-item--received':'';
+  if(isVehicleReservation(item))return '<span class="calendar-category-marker calendar-event-vehicle'+shared+'" style="--event-category-color:'+familyCategoryColor('Vehículos / ITV')+'" title="Reserva de coche" aria-hidden="true">'+uiIcon('car')+'</span>';
   const person=calendarAccompanyPerson(item),color=person?.color||familyCategoryColor(item.category);
   const light=person&&(color==='#FFFFFF'||color==='#FACC15');
-  const className='calendar-category-marker'+(person?' calendar-category-marker--person':'')+(light?' calendar-category-marker--person-light':'');
+  const className='calendar-category-marker'+(person?' calendar-category-marker--person':'')+(light?' calendar-category-marker--person-light':'')+shared;
   return '<span class="'+className+'" style="--event-category-color:'+color+'" title="'+escAttr(calendarMonthItemLabel(item))+'" aria-hidden="true">'+uiIcon(familyCategoryIcon(item.category))+'</span>';
 }
 
@@ -1816,7 +1818,7 @@ function eventDetailOverviewHtml(item,alerts,locationButtonId,statusOverride='')
   const statusLabel={active:'Pendiente',pending:'Pendiente',done:'Completada',postponed:'Pospuesta',cancelled:'Cancelada'}[status]||status;
   const alertsLabel=leadTimes.length?leadTimes.map(value=>'<span class="event-detail-alert-tag">'+esc(humanLeadMinutes(value))+'</span>').join(''):'<span class="event-detail-empty">Sin avisos configurados</span>';
   return '<div class="event-detail-overview">'+
-    '<div class="detail-meta"><span class="pill category-pill" style="--event-category-color:'+familyCategoryColor(item.category)+'">'+uiIcon(familyCategoryIcon(item.category))+esc(categoryLabel(item.category))+'</span><span class="meta-tag">'+esc(typeLabel(item.type))+'</span></div>'+
+    '<div class="detail-meta"><span class="pill category-pill" style="--event-category-color:'+familyCategoryColor(item.category)+'">'+uiIcon(familyCategoryIcon(item.category))+esc(categoryLabel(item.category))+'</span><span class="meta-tag">'+esc(typeLabel(item.type))+'</span></div>'+(window.NexoShare?.bannerHtml(item)||'')+
     '<section class="event-detail-main" aria-label="Datos principales de la cita">'+
       '<div class="event-detail-fact">'+uiIcon('calendar')+'<div><span class="event-detail-label">FECHA</span><strong class="event-detail-date">'+esc(dateLabel)+'</strong></div></div>'+
       '<div class="event-detail-fact event-detail-fact--time">'+uiIcon('clock')+'<div><span class="event-detail-label">HORARIO</span><strong class="event-detail-time">'+esc(timeLabel)+'</strong></div></div>'+
@@ -2176,8 +2178,9 @@ function bindItemButtons(root=document){
 }
 function openItemShareMenu(id,occurrenceAt,recurring,hasDate){
   const overlay=document.createElement('div');overlay.className='modal scope-overlay';
-  overlay.innerHTML=`<div class="confirm-sheet scope-sheet"><h2>Compartir</h2><p class="muted">Elige el formato según quién vaya a recibirlo.</p><div class="scope-buttons"><button class="secondary-button" data-share-format="nexo">Nexo · archivo para compartir</button>${hasDate?'<button class="secondary-button" data-share-format="ics">Calendario (.ics)</button>':''}<button class="ghost-button" data-share-cancel>Cancelar</button></div></div>`;
+  overlay.innerHTML=`<div class="confirm-sheet scope-sheet"><h2>Compartir</h2>${hasDate?window.NexoShare?.menuHtml(id,occurrenceAt,recurring)||'':''}<p class="muted">O envía una copia suelta:</p><div class="scope-buttons"><button class="secondary-button" data-share-format="nexo">Nexo · archivo para compartir</button>${hasDate?'<button class="secondary-button" data-share-format="ics">Calendario (.ics)</button>':''}<button class="ghost-button" data-share-cancel>Cancelar</button></div></div>`;
   document.body.appendChild(overlay);
+  window.NexoShare?.bindMenu(overlay,id,occurrenceAt,recurring);
   overlay.querySelector('[data-share-format="nexo"]').addEventListener('click',()=>{overlay.remove();shareNexoItem(id,occurrenceAt,recurring);});
   overlay.querySelector('[data-share-format="ics"]')?.addEventListener('click',()=>{overlay.remove();shareCalendarEvent(id,occurrenceAt,recurring);});
   overlay.querySelector('[data-share-cancel]').addEventListener('click',()=>overlay.remove());
@@ -2738,6 +2741,7 @@ function toggleSettingsAccordion(section){
     summary?.setAttribute('aria-expanded',String(open));
     body?.classList.toggle('hidden',!open);
   });
+  if(section==='share')window.NexoShare?.render();
 }
 
 function personInitials(name){
@@ -3838,7 +3842,7 @@ function chooseRecurrenceScope(title,callback,isDelete=false,allowSingle=true){
 }
 
 function confirmDeleteItem(item){
-  $('#confirmTitle').textContent='Eliminar elemento';$('#confirmText').textContent=`¿Eliminar “${item.title}”? Podrás deshacerlo justo después.`;
+  $('#confirmTitle').textContent='Eliminar elemento';$('#confirmText').textContent=`¿Eliminar “${item.title}”?${window.NexoShare?.deleteHint(item)||''} Podrás deshacerlo justo después.`;
   $('#confirmModal').classList.remove('hidden');
   state.confirmAction=()=>{
     const res=parseNative(NexoNative.deleteItem(item.id),{});$('#confirmModal').classList.add('hidden');closeModal();
@@ -4533,6 +4537,9 @@ window.NexoUI={
     $('#restoreCancelBtn').addEventListener('click',closeModal);$('#restoreConfirmBtn').addEventListener('click',()=>{const b=$('#restoreConfirmBtn');b.disabled=true;b.textContent='Restaurando…';NexoNative.confirmRestoreBackup();});
   },
   onBackupStatusChanged(){refreshBackupStatus();},
+  onShareChanged(raw){window.NexoShare?.changed(parseNative(raw,{}));},
+  onShareResult(raw){window.NexoShare?.result(parseNative(raw,{}));},
+  onShareQr(value){window.NexoShare?.scanned(String(value||''));},
   onBackupBusy(){
     const b=$('#restoreConfirmBtn');if(b){b.disabled=false;b.textContent='Restaurar ahora';}
     toast('Nexo está terminando una copia. Vuelve a pulsar «Restaurar ahora» en unos segundos.','',null,5000);

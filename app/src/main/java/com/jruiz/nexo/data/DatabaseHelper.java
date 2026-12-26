@@ -25,6 +25,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private static final int DB_VERSION = 35;
     private static final String ITEM_SELECT_WITH_REMINDER =
             "SELECT items.*, EXISTS(SELECT 1 FROM reminders reminder_flag WHERE reminder_flag.item_id=items.id) AS has_reminder, " +
+            "(SELECT author FROM share_links shared WHERE shared.item_id=items.id AND shared.mine=0 AND shared.state='active' LIMIT 1) AS share_from, " +
             "(SELECT COUNT(*) FROM record_links linked WHERE linked.owner_item_id=items.id " +
             "AND ((linked.resource_kind='list' AND EXISTS(SELECT 1 FROM lists linked_list WHERE linked_list.id=linked.resource_id)) " +
             "OR (linked.resource_kind IN ('note','document') AND EXISTS(SELECT 1 FROM items linked_item " +
@@ -36,6 +37,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
         com.jruiz.nexo.backup.NexoAutoBackup.watch(context);
+    }
+
+    /** Las tablas de «Compartir agenda» no cambian el esquema: las copias siguen sirviendo en versiones anteriores. */
+    @Override public void onOpen(SQLiteDatabase db) {
+        if (!db.isReadOnly()) com.jruiz.nexo.share.ShareStore.createTables(db);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -1956,6 +1962,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             db.delete("recurrence_exceptions", "series_id=?", new String[]{String.valueOf(id)});
             db.delete("item_people", "item_id=?", new String[]{String.valueOf(id)});
             int rows = db.delete("items", "id=? AND deleted_at>0", new String[]{String.valueOf(id)});
+            if (rows > 0) com.jruiz.nexo.share.ShareStore.onItemPurged(db, id);
             db.setTransactionSuccessful();
             return rows > 0;
         } finally { db.endTransaction(); }
@@ -2106,6 +2113,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public void deleteExceptionsFrom(long seriesId, long occurrenceAt) {
         getWritableDatabase().delete("recurrence_exceptions", "series_id=? AND occurrence_at>=?", new String[]{String.valueOf(seriesId), String.valueOf(occurrenceAt)});
+    }
+
+    /** La parte nueva de una serie partida sigue compartida con la otra persona. */
+    public void inheritShare(long seriesId, long newSeriesId, long occurrenceAt) {
+        if (newSeriesId > 0) com.jruiz.nexo.share.ShareStore.onSeriesSplit(this, seriesId, newSeriesId, occurrenceAt);
     }
 
     /** Devuelve la clave original de la próxima aparición efectiva posterior a afterMillis. */
@@ -3740,6 +3752,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             o.put("hasReminder",reminderIndex>=0 && c.getInt(reminderIndex)==1);
             int linkCountIndex=c.getColumnIndex("link_count");
             o.put("linkCount",linkCountIndex>=0 ? Math.max(0,c.getInt(linkCountIndex)) : 0);
+            int shareIndex=c.getColumnIndex("share_from");
+            if (shareIndex>=0 && !c.isNull(shareIndex)) o.put("shareFrom",c.getString(shareIndex));
             attachItemPeople(o);
         } catch (Exception ignored) {}
         return o;

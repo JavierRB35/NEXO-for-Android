@@ -79,10 +79,14 @@
     if(!i)return;
     openEventInAgenda(Number(i.seriesId||i.id),Number(i.occurrenceAt||i.dueAt),!!i.recurring||(i.recurrence&&i.recurrence!=='none'));
   }
+  /** El mismo símbolo, con la rayita si la cita la comparte la otra persona. */
+  function sharedIcon(i){
+    return i.shareFrom?'<span class="calendar-item--received" title="'+escAttr('Compartida por '+i.shareFrom)+'">'+icon(i)+'</span>':icon(i);
+  }
   function itemButton(i,extraClass=''){
     return '<button type="button" class="calendar-agenda-item '+extraClass+(isDone(i)?' calendar-item-done':'')+'" data-calendar-item="'+escAttr(eventIdentity(i))+'" style="--calendar-item-color:'+color(i)+'">'+
       '<span class="calendar-agenda-item-time">'+(timed(i)?esc(labelTime(i)):(isTask(i)?'Tarea':'Todo el día'))+'</span>'+
-      '<span class="calendar-agenda-item-label">'+icon(i)+'<strong>'+esc(i.title||'Sin título')+'</strong></span></button>';
+      '<span class="calendar-agenda-item-label">'+sharedIcon(i)+'<strong>'+esc(i.title||'Sin título')+'</strong></span></button>';
   }
   function bindItems(root,items){
     const byKey=new Map(items.map(i=>[eventIdentity(i),i]));
@@ -133,7 +137,7 @@
         const end=timed(i)&&itemEffectiveEndAt(i)>Number(i.dueAt)?' – '+new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit'}).format(new Date(itemEffectiveEndAt(i))):'';
         return '<button type="button" class="nx-week-item'+(isDone(i)?' is-done':'')+(task?' is-task':'')+'" data-calendar-item="'+escAttr(eventIdentity(i))+'" style="--calendar-item-color:'+color(i)+'">'+
           '<span class="nx-week-item__time'+(task&&!isDone(i)&&iso<today?' is-overdue':'')+'">'+(timed(i)?esc(labelTime(i)+end):task?(!isDone(i)&&iso<today?'Vencida':'Tarea'):'Todo el día')+'</span>'+
-          '<span class="nx-week-item__title">'+icon(i)+'<strong>'+esc(i.title||'Sin título')+'</strong></span>'+
+          '<span class="nx-week-item__title">'+sharedIcon(i)+'<strong>'+esc(i.title||'Sin título')+'</strong></span>'+
           (clash?'<span class="nx-week-item__clash" aria-label="Se solapa con otra cita" title="Se solapa con otra cita">'+uiIcon('clock')+'</span>':'')+
         '</button>';
       };

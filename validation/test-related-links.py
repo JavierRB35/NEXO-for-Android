@@ -66,6 +66,7 @@ CREATE TABLE items (id INTEGER PRIMARY KEY, type TEXT, deleted_at INTEGER);
 CREATE TABLE lists (id INTEGER PRIMARY KEY);
 CREATE TABLE reminders (item_id INTEGER);
 CREATE TABLE record_links (owner_item_id INTEGER,resource_kind TEXT,resource_id INTEGER);
+CREATE TABLE share_links (item_id INTEGER,mine INTEGER,author TEXT,state TEXT);
 INSERT INTO items VALUES (42,'event',0),(50,'note',0),(51,'document',1),(99,'event',0);
 INSERT INTO lists VALUES (7);
 INSERT INTO record_links VALUES (42,'list',7),(42,'note',50),(42,'document',51),

@@ -1,0 +1,53 @@
+/* Compartir agenda con otro Nexo. */
+
+/* Rayita bajo el símbolo de las citas que llegan de la otra persona. */
+.calendar-item--received{position:relative}
+.calendar-item--received::after{
+  content:"";position:absolute;left:1px;right:1px;bottom:-2px;height:2px;border-radius:2px;
+  background:var(--nx-success);
+}
+.calendar-category-marker.calendar-item--received{overflow:visible}
+.day-dots:has(.calendar-item--received){overflow:visible}
+:is(.calendar-agenda-item-label,.nx-week-item__title)>.calendar-item--received{display:inline-flex;flex:none}
+.tgv-event-shared{color:var(--nx-success)}
+
+.share-chip{
+  display:inline-flex;align-items:center;gap:5px;width:max-content;max-width:100%;
+  padding:3px 9px;border-radius:999px;background:var(--nx-success-soft);color:var(--nx-success);
+  font-size:.75rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere;
+}
+.share-chip .ui-icon{width:13px;height:13px;flex:none}
+
+.share-banner{
+  display:flex;gap:12px;align-items:center;margin:0 0 12px;padding:11px 13px;border-radius:var(--nx-radius,16px);
+  background:var(--nx-success-soft);color:var(--nx-text);font-size:.875rem;line-height:1.35;
+}
+.share-banner strong{display:block;color:var(--nx-success)}
+.share-avatar{
+  flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;
+  background:var(--nx-success);color:var(--nx-surface);font-weight:750;
+}
+
+.share-direct{display:grid;gap:8px;margin:0 0 16px}
+.share-direct .primary-button,.share-direct .secondary-button{width:100%;min-height:50px;text-align:center}
+.share-direct small{color:var(--nx-text-2);font-size:.8125rem;line-height:1.4}
+
+.share-settings{display:grid;gap:12px}
+.share-settings p{margin:0}
+.share-settings h2{margin:0}
+.share-settings label{display:grid;gap:6px;font-weight:650}
+.share-actions{display:grid;gap:8px}
+.share-actions button{width:100%;min-height:48px}
+.share-qr{
+  display:grid;justify-items:center;gap:10px;padding:14px;border:1px solid var(--nx-line);
+  border-radius:var(--nx-radius,16px);background:var(--nx-surface);text-align:center;
+}
+/* El QR siempre es negro sobre blanco para que lo lea cualquier cámara, también en el tema Noche. */
+.share-qr svg{width:min(100%,204px);height:auto;border-radius:12px;background:#fff;color:#000}
+.share-code{font-size:2rem;font-weight:800;letter-spacing:.14em;font-variant-numeric:tabular-nums;color:var(--nx-text)}
+.share-person{display:flex;align-items:center;gap:12px}
+.share-person strong{display:block}
+.share-person small,.share-row small{display:block;color:var(--nx-text-2);font-size:.8125rem;line-height:1.4}
+.share-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid var(--nx-line)}
+.share-row button{flex:none}
+.share-code-input{font-size:1.5rem!important;font-weight:750;letter-spacing:.2em;text-align:center}

@@ -106,6 +106,7 @@ public final class NexoAutoBackup {
 
     public static void changed(Context context){
         Context app=context.getApplicationContext();
+        com.jruiz.nexo.share.ShareSync.changed(app);
         if(RESTORING.get())return; // Al terminar la restauración se vuelve a llamar.
         synchronized(LOCK){
             long now=SystemClock.elapsedRealtime();

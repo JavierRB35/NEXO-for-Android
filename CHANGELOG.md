@@ -1,3 +1,15 @@
+## Nexo 3.11.0 — Compartir agenda
+
+- **Vincular dos Nexo**: en *Ajustes → Compartir agenda* cada persona pone su nombre; una muestra un QR (o un código de seis cifras) y la otra lo lee. Se hace una vez, sin cuentas ni permiso de cámara.
+- **Compartir citas**: «Compartir con…» en cualquier cita con fecha. Le aparece sola en su calendario con «Compartida por…», con su descripción y su lugar. En una serie se elige toda o solo una aparición.
+- **La cambian los dos**: los cambios se mezclan por bloques (título, horario, lugar…); si coinciden en el mismo, queda el último. Los avisos, la categoría, los adjuntos y «completada» son de cada uno.
+- **Borrar**: si la borra quien la compartió, desaparece en los dos; si la borra quien la recibe, solo en su móvil. «Dejar de compartir» y «Desvincular» conservan las citas propias.
+- **En el Calendario**, las citas recibidas llevan una rayita verde bajo su símbolo.
+- **Sin conexión** todo sigue funcionando y lo pendiente se envía después. Con Nexo cerrado, lo nuevo puede tardar 15 minutos o más.
+- **Copias**: el vínculo viaja en la copia. Al restaurarla en un móvil nuevo, Nexo pregunta si sustituye al anterior.
+- El servidor (Supabase) solo guarda las citas compartidas y las borra al desvincular. Su código está en `server/compartir/`.
+- Misma base de datos (esquema 35), formato de copia y firma. Actualización opcional, versionCode 199.
+
 ## Nexo 3.10.0 — Copias de seguridad automáticas
 
 - **Copia tras cada cambio**: a los pocos segundos de guardar algo, Nexo crea una copia verificada en el teléfono. También cubre lo que llega en segundo plano (avisos, medicación, capturas).

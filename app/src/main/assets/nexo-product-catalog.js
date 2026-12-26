@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.10.0",
-  "releaseNotes": "Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. Siempre sobrescribe el mismo archivo, sin acumular copias. Actualización opcional.",
+  "versionName": "3.11.0",
+  "releaseNotes": "Compartir agenda: vincula tu Nexo con el de otra persona con un QR o un código y comparte las citas que elijas. Le aparecen solas en su calendario con «Compartida por…» y los dos podéis cambiarlas. Las citas que recibes llevan una rayita verde bajo su símbolo. Actualización opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [
@@ -32,7 +32,8 @@ window.NexoProductCatalog = {
             "Calendario mensual visible y agenda horaria con desplazamiento independiente, regreso sin saltos",
             "Mantener pulsada una franja horaria libre prepara una cita; las citas existentes pueden arrastrarse",
             "Selección diaria y creación rápida de eventos o tareas; tareas sin hora visibles por encima del horario",
-            "Pulsar un evento del mes enfoca su hora; un toque en una franja libre abre un alta preseleccionada y Atrás devuelve al mes"
+            "Pulsar un evento del mes enfoca su hora; un toque en una franja libre abre un alta preseleccionada y Atrás devuelve al mes",
+            "Compartir las citas que elijas con otro Nexo, vinculado con un QR o un código: aparecen solas en los dos y las podéis cambiar los dos"
           ]
         },
         {
