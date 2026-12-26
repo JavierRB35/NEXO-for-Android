@@ -6,6 +6,8 @@ on:
       - 'app/src/main/java/com/jruiz/nexo/MainActivity.java'
       - 'app/src/main/java/com/jruiz/nexo/backup/**'
       - 'app/src/main/assets/app.js'
+      - 'app/src/androidTest/**'
+      - 'app/src/main/java/com/jruiz/nexo/data/DatabaseHelper.java'
       - 'validation/test-auto-backup.py'
       - 'app/build.gradle'
       - '.github/workflows/backup-ci.yml'
@@ -50,4 +52,26 @@ jobs:
       - name: Compile debug APK and Android code
         run: |
           export JAVA_OPTS="-Xmx768m -XX:MaxMetaspaceSize=256m -Dfile.encoding=UTF-8"
-          "$GRADLE_89" assembleDebug --no-daemon --max-workers=1
+          "$GRADLE_89" assembleDebug assembleDebugAndroidTest --no-daemon --max-workers=1
+      - name: Install Android 14 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          TOOLS="${ANDROID_HOME}/cmdline-tools/latest/bin"
+          IMAGE="system-images;android-34;google_apis;x86_64"
+          "$TOOLS/sdkmanager" "emulator" "platform-tools" "$IMAGE" >/dev/null
+          echo no | "$TOOLS/avdmanager" create avd --name nexo --package "$IMAGE" --device pixel_5
+      - name: Automatic backup on a real Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          ADB="${ANDROID_HOME}/platform-tools/adb"
+          "${ANDROID_HOME}/emulator/emulator" -avd nexo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          "$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
+          "$ADB" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          "$ADB" shell am instrument -w com.jruiz.nexo.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          grep -q '^OK (' result.txt || { "$ADB" logcat -d -s NexoAutoBackup NexoBackupJob TestRunner AndroidRuntime | tail -200; exit 1; }

@@ -188,10 +188,21 @@ public class MainActivity extends Activity {
         NexoUpdateJob.schedule(this);
         setupWebView();
         handleIncomingIntent(getIntent());
-        NexoAutoBackup.backupAsync(this,db,false,(result,details,error)->{
+        NexoAutoBackup.backupAsync(this,false,(result,details,error)->{
             if(error!=null&&NexoAutoBackup.failureCount(this)>=3&&!isFinishing()&&!isDestroyed())
                 Toast.makeText(this,"La copia automática de Nexo necesita atención. Revisa Ajustes.",Toast.LENGTH_LONG).show();
         });
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        NexoAutoBackup.visible(this,true,()->jsCallback("onBackupStatusChanged",""));
+    }
+
+    @Override protected void onStop() {
+        // Antes de quedar en segundo plano, guardar lo último y pedir la subida.
+        NexoAutoBackup.visible(this,false,null);
+        super.onStop();
     }
 
     @Override protected void onResume() {
@@ -936,7 +947,7 @@ public class MainActivity extends Activity {
     /** Existing Export button now updates the configured single file. */
     private void chooseBackupExport(){
         if(!NexoAutoBackup.configured(this)){chooseBackupLocation();return;}
-        NexoAutoBackup.backupAsync(this,db,true,this::showManualBackupResult);
+        NexoAutoBackup.backupAsync(this,true,this::showManualBackupResult);
         Toast.makeText(this,"Creando y verificando la copia…",Toast.LENGTH_SHORT).show();
     }
     private void chooseBackupLocation(){
@@ -959,18 +970,18 @@ public class MainActivity extends Activity {
             new Thread(()->{
                 try{
                     // Never silently overwrite an unrelated file chosen from the document picker.
-                    NexoBackupManager.inspect(this,uri);
-                    runOnUiThread(()->saveBackupDestination(uri,flags));
+                    int records=NexoAutoBackup.records(NexoBackupManager.inspect(this,uri).optJSONObject("stats"));
+                    runOnUiThread(()->saveBackupDestination(uri,flags,records));
                 }catch(Exception failure){
                     jsCallback("onBackupError","Selecciona una copia .nexo válida: "+
                         cleanBackupError(failure,"Archivo no reconocido."));
                 }
             },"nexo-backup-choose-existing").start();
-        }else saveBackupDestination(uri,flags);
+        }else saveBackupDestination(uri,flags,0);
     }
-    private void saveBackupDestination(Uri uri,int flags){
+    private void saveBackupDestination(Uri uri,int flags,int records){
         try{
-            NexoAutoBackup.selectDestination(this,uri,flags,db,this::showManualBackupResult);
+            NexoAutoBackup.selectDestination(this,uri,flags,records,this::showManualBackupResult);
             Toast.makeText(this,"Destino elegido. Creando y verificando la copia…",Toast.LENGTH_SHORT).show();
         }catch(Exception failure){
             jsCallback("onBackupError",cleanBackupError(failure,"No se pudo configurar el archivo."));
@@ -982,6 +993,8 @@ public class MainActivity extends Activity {
             jsCallback("onBackupError",cleanBackupError(new IOException(error),"La copia ha fallado."));
         }else if(result==NexoAutoBackup.Result.SAVED){
             jsCallbackJson("onBackupExported",details);
+        }else if(result==NexoAutoBackup.Result.WAITING_NETWORK){
+            Toast.makeText(this,"Copia guardada en el teléfono. Se subirá cuando haya conexión.",Toast.LENGTH_LONG).show();
         }else if(result==NexoAutoBackup.Result.RESTORING){
             jsCallback("onBackupError","Espera a que termine la restauración.");
         }else if(result==NexoAutoBackup.Result.DESTINATION_CHANGED){
@@ -1018,14 +1031,17 @@ public class MainActivity extends Activity {
     }
 
     private void confirmRestoreBackup() {
-        if(NexoAutoBackup.isRunning()){
-            jsCallback("onBackupError","Espera a que termine la copia en curso antes de restaurar.");
-            return;
-        }
         final Uri uri = pendingRestoreUri;
         if (uri == null) { jsCallback("onBackupError", "Selecciona primero una copia de Nexo."); return; }
-        pendingRestoreUri = null;
+        // Primero se bloquean las copias nuevas y después se comprueba si queda alguna en curso.
         NexoAutoBackup.setRestoring(true);
+        if(NexoAutoBackup.isRunning()){
+            NexoAutoBackup.setRestoring(false);
+            NexoAutoBackup.changed(this);
+            jsCallback("onBackupBusy","");
+            return;
+        }
+        pendingRestoreUri = null;
         new Thread(() -> {
             try {
                 // Cancelamos avisos del estado actual antes de reemplazarlo.
@@ -1058,6 +1074,7 @@ public class MainActivity extends Activity {
             }
             finally {
                 NexoAutoBackup.setRestoring(false);
+                NexoAutoBackup.changed(this);
             }
         }, "nexo-backup-restore").start();
     }
@@ -1070,9 +1087,7 @@ public class MainActivity extends Activity {
             o.put("lastRestoreAt",p.getLong("lastRestoreAt",0));
             o.put("restoredBackupCreatedAt",p.getLong("restoredBackupCreatedAt",0));
             o.put("stats",db.getBackupStats());
-            o.put("configured",NexoAutoBackup.configured(this));
-            o.put("lastError",NexoAutoBackup.lastError(this));
-            o.put("running",NexoAutoBackup.isRunning());
+            NexoAutoBackup.putStatus(this,o);
         } catch(Exception ignored){}
         return o;
     }
@@ -2688,6 +2703,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void exportBackup() { chooseBackupExport(); }
         @JavascriptInterface public void chooseBackupLocation() { MainActivity.this.chooseBackupLocation(); }
         @JavascriptInterface public void chooseBackupRestore() { MainActivity.this.chooseBackupRestore(); }
+        @JavascriptInterface public void inspectBackupVersion(String id) {
+            java.io.File version=NexoAutoBackup.version(MainActivity.this,id);
+            if(version==null)jsCallback("onBackupError","Esa versión ya no está disponible.");
+            else inspectBackup(Uri.fromFile(version));
+        }
         @JavascriptInterface public void confirmRestoreBackup() { MainActivity.this.confirmRestoreBackup(); }
         @JavascriptInterface public String getRecordingStatus() { return RecordingService.status().toString(); }
         @JavascriptInterface public String getRecordings() { return RecordingStore.list(MainActivity.this).toString(); }

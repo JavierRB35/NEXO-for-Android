@@ -34,6 +34,7 @@
 -keep public class com.jruiz.nexo.transcription.TranscriptionService
 -keep public class com.jruiz.nexo.communications.NexoNotificationListener
 -keep public class com.jruiz.nexo.calendar.CalendarWatchJob
+-keep public class com.jruiz.nexo.backup.NexoBackupJob
 -keep public class com.jruiz.nexo.input.SmsWatchJob
 -keep public class com.jruiz.nexo.input.GmailWatchJob
 -keep public class com.jruiz.nexo.documents.DocumentProvider

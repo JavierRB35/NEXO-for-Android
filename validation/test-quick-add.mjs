@@ -26,7 +26,7 @@ const found={
 };
 const classify=text=>JSON.stringify({type:'note',title:text,category:'Otro',dueDate:'',dueTime:'',warnings:[],reminderLeadMinutes:[],recurrence:'none',...(found[text]||{})});
 const native={
-  getAppVersion:()=>'3.9.0',getDisplayMode:()=>'comfortable',getStartScreen:()=>'today',
+  getAppVersion:()=>'3.10.0',getDisplayMode:()=>'comfortable',getStartScreen:()=>'today',
   getHomeDashboard:()=>JSON.stringify({upcoming:[],today:[event(1,'Vacaciones'),event(2,'Llamar',{type:'task'}),event(3,'Enviado',{type:'task',status:'done'})],
     overdueTasks:[],undatedTasks:[],medicationToday:[]}),
   getPeople:()=>JSON.stringify([{id:4,name:'Ana'},{id:5,name:'Mariana'}]),

@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.9.0",
-  "releaseNotes": "Notas con índice de títulos, buscador, etiquetas y notas fijadas. Inicio muestra primero lo pendiente. Nuevo panel para añadir citas, tareas y notas con una sola frase, también desde Calendario y Agenda. Ajustes se abre contraído y los días del calendario se ven redondos. Actualización opcional.",
+  "versionName": "3.10.0",
+  "releaseNotes": "Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. En Ajustes puedes volver a una versión anterior. Actualización opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [

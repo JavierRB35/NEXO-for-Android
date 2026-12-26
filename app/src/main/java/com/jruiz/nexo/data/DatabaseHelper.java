@@ -35,6 +35,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
+        com.jruiz.nexo.backup.NexoAutoBackup.watch(context);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
