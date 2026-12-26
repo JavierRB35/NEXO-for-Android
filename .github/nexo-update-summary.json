@@ -1,4 +1,4 @@
 {
-  "versionName": "3.10.0",
-  "notes": "Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. Siempre sobrescribe el mismo archivo, sin acumular copias. Actualización opcional."
+  "versionName": "3.11.0",
+  "notes": "Compartir agenda: vincula tu Nexo con el de otra persona con un QR o un código y comparte las citas que elijas. Le aparecen solas en su calendario con «Compartida por…» y los dos podéis cambiarlas. Las citas que recibes llevan una rayita verde bajo su símbolo. Actualización opcional."
 }

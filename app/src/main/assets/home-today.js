@@ -178,7 +178,7 @@
     const lead=task
       ?'<button type="button" class="nx-check" data-home-task="'+index+'" aria-label="Completar '+escAttr(titleOf(item))+'"></button>'
       :'<span class="nx-row__icon nx-row__icon--cat">'+uiIcon(categoryIcon(item))+'</span>';
-    const meta=[task?'Tarea':typeof categoryLabel==='function'?categoryLabel(item.category):'',item.locationText].filter(Boolean).join(', ');
+    const meta=[task?'Tarea':typeof categoryLabel==='function'?categoryLabel(item.category):'',item.locationText,item.shareFrom?'compartida por '+item.shareFrom:''].filter(Boolean).join(', ');
     return '<div class="nx-row nx-row--agenda" style="--nx-cat:'+escAttr(categoryColor(item))+'">'+
       time+lead+
       '<button type="button" class="nx-row__body nx-row__link" data-home-agenda="'+index+'">'+

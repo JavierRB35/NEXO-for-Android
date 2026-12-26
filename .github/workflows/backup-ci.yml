@@ -1,10 +1,13 @@
-name: Nexo · Verify single-file backup
+name: Nexo · Verify backup and shared agenda
 on:
   pull_request:
     branches: [main]
     paths:
       - 'app/src/main/java/com/jruiz/nexo/MainActivity.java'
       - 'app/src/main/java/com/jruiz/nexo/backup/**'
+      - 'app/src/main/java/com/jruiz/nexo/share/**'
+      - 'app/src/main/assets/share.js'
+      - 'server/compartir/**'
       - 'app/src/main/assets/app.js'
       - 'app/src/androidTest/**'
       - 'app/src/main/java/com/jruiz/nexo/data/DatabaseHelper.java'
@@ -16,6 +19,18 @@ permissions:
   contents: read
 
 jobs:
+  share-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shared agenda server rules on PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "create role anon" -c "create role authenticated"
+          cat server/compartir/schema.sql server/compartir/test.sql | sudo -u postgres psql -v ON_ERROR_STOP=1 -q
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -32,6 +47,7 @@ jobs:
         run: |
           python3 validation/test-auto-backup.py
           node --check app/src/main/assets/app.js
+          node validation/test-share-agenda.cjs
       - name: Install pinned Gradle 8.9
         shell: bash
         run: |
@@ -78,4 +94,4 @@ jobs:
           "$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
           "$ADB" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           "$ADB" shell am instrument -w com.jruiz.nexo.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
-          grep -q '^OK (' result.txt || { "$ADB" logcat -d -s NexoAutoBackup NexoBackupJob TestRunner AndroidRuntime | tail -200; exit 1; }
+          grep -q '^OK (' result.txt || { "$ADB" logcat -d -s NexoAutoBackup NexoBackupJob NexoShare TestRunner AndroidRuntime | tail -200; exit 1; }

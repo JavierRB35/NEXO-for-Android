@@ -36,6 +36,9 @@ import com.jruiz.nexo.exchange.NexoExchangeManager;
 import com.jruiz.nexo.backup.NexoBackupManager;
 import com.jruiz.nexo.backup.NexoAutoBackup;
 import com.jruiz.nexo.data.DatabaseHelper;
+import com.jruiz.nexo.share.ShareQr;
+import com.jruiz.nexo.share.ShareScanner;
+import com.jruiz.nexo.share.ShareSync;
 import com.jruiz.nexo.data.VehicleRepository;
 import com.jruiz.nexo.data.BookRepository;
 import com.jruiz.nexo.data.MediaRepository;
@@ -197,11 +200,13 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         NexoAutoBackup.visible(this,true,()->jsCallback("onBackupStatusChanged",""));
+        ShareSync.visible(this,update->jsCallbackJson("onShareChanged",update));
     }
 
     @Override protected void onStop() {
         // Antes de quedar en segundo plano, guardar lo último y pedir la subida.
         NexoAutoBackup.visible(this,false,null);
+        ShareSync.visible(this,null);
         super.onStop();
     }
 
@@ -1043,6 +1048,7 @@ public class MainActivity extends Activity {
         }
         pendingRestoreUri = null;
         new Thread(() -> {
+            ShareSync.beginRestore();
             try {
                 // Cancelamos avisos del estado actual antes de reemplazarlo.
                 JSONArray old = db.getFutureReminders();
@@ -1074,6 +1080,7 @@ public class MainActivity extends Activity {
             }
             finally {
                 NexoAutoBackup.setRestoring(false);
+                ShareSync.endRestore(this);
                 NexoAutoBackup.changed(this);
             }
         }, "nexo-backup-restore").start();
@@ -2129,7 +2136,38 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void scanShareQr() {
+        runOnUiThread(() -> ShareScanner.scan(this, new ShareScanner.Callback() {
+            @Override public void read(String content) {
+                String code = ShareQr.read(content);
+                jsCallback("onShareQr", code.isEmpty() ? "invalid" : code);
+            }
+            @Override public void cancelled() { jsCallback("onShareQr", ""); }
+            @Override public void unavailable() { jsCallback("onShareQr", "unavailable"); }
+            @Override public void downloading() { jsCallback("onShareQr", "downloading"); }
+        }));
+    }
+
     public final class Bridge {
+        // Compartir agenda con otro Nexo. Las peticiones de red responden en onShareResult.
+        @JavascriptInterface public String getShareStatus() { return ShareSync.status(MainActivity.this, db).toString(); }
+        @JavascriptInterface public String getShareInfo(long itemId, long occurrenceAt) { return ShareSync.info(db, itemId, occurrenceAt).toString(); }
+        @JavascriptInterface public void startShareLink(String name) { ShareSync.start(MainActivity.this, name, shareResult("start")); }
+        @JavascriptInterface public void joinShareLink(String code, String name) { ShareSync.join(MainActivity.this, code, name, shareResult("join")); }
+        @JavascriptInterface public void cancelShareCode() { ShareSync.cancelCode(MainActivity.this); }
+        @JavascriptInterface public void renameShare(String name) { ShareSync.rename(MainActivity.this, name, shareResult("rename")); }
+        @JavascriptInterface public void leaveShare() { ShareSync.leave(MainActivity.this, shareResult("leave")); }
+        @JavascriptInterface public void recoverShare(boolean accept) { ShareSync.recover(MainActivity.this, accept, shareResult(accept ? "recover" : "decline")); }
+        @JavascriptInterface public void scanShareQr() { MainActivity.this.scanShareQr(); }
+        /** "" si queda compartida; si no, el motivo. occurrenceAt=0 comparte la cita o la serie entera. */
+        @JavascriptInterface public String shareWithPartner(long itemId, long occurrenceAt) { return ShareSync.share(MainActivity.this, db, itemId, occurrenceAt); }
+        @JavascriptInterface public boolean stopSharingWithPartner(long itemId, long occurrenceAt) { return ShareSync.unshare(MainActivity.this, db, itemId, occurrenceAt); }
+        private java.util.function.Consumer<String> shareResult(String action) {
+            return error -> {
+                try { jsCallbackJson("onShareResult", new JSONObject().put("action", action).put("error", error)); }
+                catch (org.json.JSONException ignored) {}
+            };
+        }
         @JavascriptInterface public String classify(String text) { return service.classify(text).toString(); }
         // 3.8.1 · Resumen matinal y avisos por defecto según la categoría.
         @JavascriptInterface public boolean getMorningSummaryEnabled() {

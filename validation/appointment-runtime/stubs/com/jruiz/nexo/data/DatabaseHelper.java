@@ -9,6 +9,7 @@ public class DatabaseHelper {
     public int reschedules=0;
     private long itemSequence=1,reminderSequence=100;
     private JSONObject copy(JSONObject in) { JSONObject out=new JSONObject();in.keys().forEachRemaining(k->out.put(k,in.get(k)));return out; }
+    public void inheritShare(long seriesId,long newSeriesId,long occurrenceAt) {}
     public JSONArray getDeletedItems() { return new JSONArray(); }
     public JSONArray getActiveArchiveReminders() { JSONArray out=new JSONArray();reminders.values().stream().filter(r->r.optBoolean("enabled")&&(com.jruiz.nexo.core.PlaceEntry.isPlace(getItem(r.optLong("itemId")).optString("type"))||"document".equals(getItem(r.optLong("itemId")).optString("type")))).forEach(r->out.put(copy(r)));return out; }
     public boolean isAttachmentReferenced(String path) { return items.values().stream().anyMatch(i->path.equals(i.optString("attachmentPath"))); }

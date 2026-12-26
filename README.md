@@ -1,10 +1,10 @@
-# Nexo 3.10.0
+# Nexo 3.11.0
 
 Nexo es una aplicación Android **local-first** para organizar agenda, tareas, recordatorios, medicación, notas, documentos, listas, escritos, libros, grabaciones, lugares y capturas de Inbox desde una única interfaz.
 
-Esta versión corresponde a **Nexo 3.10.0**, `versionCode 198`, `applicationId com.jruiz.nexo` y base de datos local `nexo.db` esquema **35**.
+Esta versión corresponde a **Nexo 3.11.0**, `versionCode 199`, `applicationId com.jruiz.nexo` y base de datos local `nexo.db` esquema **35**.
 
-**Nuevo en 3.10.0:** Copias de seguridad automáticas: Nexo guarda una copia en el teléfono tras cada cambio y actualiza después tu archivo de Google Drive, también cuando vuelve la conexión. Siempre sobrescribe el mismo archivo, sin acumular copias. Actualización opcional.
+**Nuevo en 3.11.0:** Compartir agenda: vincula tu Nexo con el de otra persona con un QR o un código y comparte las citas que elijas. Le aparecen solas en su calendario con «Compartida por…» y los dos podéis cambiarlas. Las citas que recibes llevan una rayita verde bajo su símbolo. Actualización opcional.
 
 **Nuevo en 3.8.4:** Nexo recuerda el tema elegido al volver a abrir la app. El modo Noche mejora el contraste en formularios y ajustes. Las cabeceras de los editores tienen más espacio y el logo está centrado en el icono de inicio. Actualización opcional.
 
@@ -201,4 +201,5 @@ El workflow oficial añade además las regresiones de runtime WebView, rendimien
 - Grabaciones, documentos y transcripciones se gestionan localmente.
 - La transcripción se realiza de forma local.
 - Las fuentes de Inbox requieren permisos/autorizaciones explícitas.
+- «Compartir agenda» es opcional. Solo las citas que se comparten pasan por un servidor (Supabase), sin cuentas: cada Nexo se identifica con un secreto aleatorio que no sale en las copias, y el servidor las borra al desvincular. Quien administre ese servidor podría leerlas. Código en `server/compartir/`.
 - La clave privada de firma nunca se almacena en el repositorio.

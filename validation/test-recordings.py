@@ -63,6 +63,6 @@ assert 'Nexo no emite sonidos al iniciar o terminar' in js
 # Feature release must not alter DB identity/schema merely to store recordings.
 assert 'DB_NAME = "nexo.db"' in db
 assert 'DB_VERSION = 35' in db
-assert "versionName '3.10.0'" in gradle
-assert 'versionCode 198' in gradle
+assert "versionName '3.11.0'" in gradle
+assert 'versionCode 199' in gradle
 print('Grabadora: integración, permisos, privacidad local y puentes OK')
