@@ -13,7 +13,7 @@ composer=js[start:end]
 # Guardado explícito: el editor depende del disquete y no escribe la nota por temporizador.
 assert 'id="noteSave"' in composer
 assert "uiIcon('save')" in composer
-assert 'La nota solo se guarda al pulsar el disquete' in composer
+assert 'La nota se guarda al pulsar el disquete o al añadir un adjunto' in composer
 assert 'function saveNoteEditor()' in js
 assert "NexoNative.autosaveNote" in js
 assert 'scheduleNoteAutosave' not in js

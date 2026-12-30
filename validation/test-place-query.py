@@ -11,6 +11,7 @@ CREATE TABLE items(id INTEGER PRIMARY KEY,type TEXT,title TEXT,body TEXT,subcate
 CREATE TABLE reminders(id INTEGER PRIMARY KEY,item_id INTEGER,title TEXT,trigger_at INTEGER,occurrence_at INTEGER,lead_days INTEGER,lead_minutes INTEGER,enabled INTEGER,created_at INTEGER);
 CREATE TABLE lists(id INTEGER PRIMARY KEY);
 CREATE TABLE share_links(item_id INTEGER,mine INTEGER,author TEXT,state TEXT);
+CREATE TABLE item_attachments(item_id INTEGER);
 CREATE TABLE record_links(owner_item_id INTEGER,resource_kind TEXT,resource_id INTEGER);
 ''')
 db.executemany('INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?)',[

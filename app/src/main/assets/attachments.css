@@ -1,0 +1,54 @@
+/* Adjuntos de notas y eventos. */
+.ui-icon--line{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+.attachments{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;padding:12px 14px 14px;border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-surface)}
+.event-detail-overview .attachments{margin-top:12px}
+.attachments-head{display:flex;align-items:center;gap:9px;min-width:0;color:var(--nx-primary)}
+.attachments-head>.ui-icon{width:20px;height:20px;flex:none}
+.attachments-head strong{color:var(--nx-text);font-size:.9688rem;font-weight:700}
+.attachments-head small{color:var(--nx-text-2);font-size:.875rem;font-variant-numeric:tabular-nums}
+#modalBody .attachments-head button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin-left:auto;padding:0 14px;border:0;border-radius:12px;
+  background:var(--nx-primary-soft);color:var(--nx-primary);font-size:.875rem;font-weight:700;white-space:nowrap}
+.attachments-head button .ui-icon{width:16px;height:16px;flex:none}
+.attachments-hint{margin:-4px 0 0;color:var(--nx-text-2);font-size:.8125rem}
+.attachments-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#modalBody .attachments-grid button{aspect-ratio:1;min-width:0;min-height:0;padding:0;overflow:hidden;border:0;border-radius:12px;background:var(--nx-surface-2)}
+.attachments-grid img{display:block;width:100%;height:100%;object-fit:cover}
+.attachments-file{display:flex;align-items:stretch;border-radius:12px;background:var(--nx-surface-2)}
+#modalBody .attachments-file button{border:0;background:transparent;color:var(--nx-text)}
+#modalBody .attachments-file-open{display:flex;align-items:center;gap:11px;flex:1;min-width:0;min-height:54px;padding:8px 0 8px 12px;text-align:left}
+.attachments-file-open .ui-icon{width:21px;height:21px;flex:none;color:var(--nx-primary)}
+.attachments-file-open span{min-width:0}
+.attachments-file-open b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9063rem;font-weight:600}
+.attachments-file-open small{display:block;color:var(--nx-text-2);font-size:.8125rem;font-weight:400}
+#modalBody .attachments-file-more{display:grid;place-items:center;flex:none;width:48px;padding:0;color:var(--nx-text-2)}
+.attachments-file-more .ui-icon{width:18px;height:18px}
+
+.attachments-overlay{z-index:104}
+.attachments-overlay h2{margin:0;overflow-wrap:anywhere}
+.attachments-options{display:grid;gap:9px;margin-top:14px}
+.attachments-options button{display:flex;align-items:center;gap:14px;min-height:62px;padding:9px 14px;border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-surface);color:var(--nx-text);text-align:left}
+.attachments-options i{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:13px;background:var(--nx-primary-soft);color:var(--nx-primary)}
+.attachments-options i .ui-icon{width:22px;height:22px}
+.attachments-options b{display:block;font-size:.9688rem;font-weight:650}
+.attachments-options small{display:block;color:var(--nx-text-2);font-size:.8438rem;font-weight:400}
+.attachments-options .is-danger b,.attachments-options .is-danger i{color:var(--nx-danger)}
+.attachments-options .is-danger i{background:var(--nx-danger-soft)}
+.attachments-cancel{width:100%;min-height:48px;margin-top:10px}
+
+/* Visor: siempre oscuro, igual en los tres temas. */
+.photo-viewer{position:fixed;z-index:100;inset:0;display:flex;flex-direction:column;background:#0B0F16;color:#fff}
+.photo-viewer header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 12px}
+.photo-viewer header b{display:block;font-size:1rem;font-weight:700}
+.photo-viewer header small{color:#B8C1D0;font-size:.8125rem}
+.photo-viewer button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:46px;min-height:46px;padding:0 6px;border:0;border-radius:13px;background:rgba(255,255,255,.13);color:#fff;font-size:.875rem;font-weight:600}
+.photo-viewer button:focus-visible{outline:2px solid #8FB4FF;outline-offset:2px}
+.photo-viewer .ui-icon{width:20px;height:20px;flex:none}
+.photo-viewer-track{display:flex;flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+.photo-viewer-track::-webkit-scrollbar,.photo-viewer-slide::-webkit-scrollbar{display:none}
+.photo-viewer-track.is-zoomed{overflow-x:hidden}
+.photo-viewer-slide{display:flex;flex:0 0 100%;min-width:0;overflow:hidden;scroll-snap-align:center;scroll-snap-stop:always;touch-action:pan-x pan-y;scrollbar-width:none}
+.photo-viewer-slide img{max-width:100%;max-height:100%;margin:auto;object-fit:contain}
+.photo-viewer-slide.is-zoomed{overflow:auto}
+.photo-viewer-slide.is-zoomed img{flex:none;max-width:none;max-height:none}
+.photo-viewer footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}

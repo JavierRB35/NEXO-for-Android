@@ -1225,6 +1225,7 @@ function openNoteReader(id){
       </div>
     </div>
     <section id="noteReaderText" class="note-reader-text" aria-label="Texto completo de la nota" style="font-size:${initialSize}px">${esc(String(note.body||''))||'<span class="muted">Nota sin anotación.</span>'}</section>
+    ${window.NexoAttachments?.sectionHtml(note.id)||''}
     ${relatedOwnersSectionHtml('note',Number(note.id))}
 
   </article>`);
@@ -1286,7 +1287,8 @@ function currentNoteSignature(){
 
 function noteHasUnsavedChanges(){
   const ed=state.noteEditor;
-  return !!ed && currentNoteSignature()!==ed.lastSaved;
+  if(!ed)return false;
+  return currentNoteSignature()!==ed.lastSaved||ed.id<=0&&!!window.NexoAttachments?.hasDraft();
 }
 
 function noteDraftStorageKey(id=0){
@@ -1333,6 +1335,7 @@ function saveNoteEditor(){
   const ed=state.noteEditor,titleEl=$('#noteTitle'),bodyEl=$('#noteBody');
   if(!ed||!titleEl||!bodyEl)return false;
   if(!ed.titleManual)refreshAutoNoteTitle();
+  if(ed.id<=0&&!bodyEl.value.trim()&&!titleEl.value.trim())titleEl.value=window.NexoAttachments?.draftTitle()||'';
   const body=bodyEl.value.trim(),title=titleEl.value.trim();
   if(!body&&!title){
     setNoteSaveStatus('Nada que guardar','idle');
@@ -1371,6 +1374,7 @@ function saveNoteEditor(){
       ed.draftKey=noteDraftStorageKey(newId);
       clearNoteRecoveryDraft(oldDraftKey);
       revealSavedNoteActions();
+      window.NexoAttachments?.claimDraft(newId);
       $('#modalTitle').textContent='Editar nota';
     }
     ed.lastSaved=signature;
@@ -1401,7 +1405,10 @@ function showNoteUnsavedGuard(){
   });
   overlay.querySelector('[data-note-close-discard]').addEventListener('click',()=>{
     const ed=state.noteEditor;
-    if(ed)clearNoteRecoveryDraft(ed.draftKey);
+    if(ed){
+      clearNoteRecoveryDraft(ed.draftKey);
+      if(ed.id<=0)window.NexoAttachments?.discardDraft();
+    }
     finish();
     closeModal(true);
   });
@@ -1454,10 +1461,10 @@ function openNoteComposer(id=0,prefill='',titlePrefill='',titleManualPrefill=fal
 
   if(!titleManual&&!title)title=noteSuggestedTitle(body);
   const currentSignature=noteSignature(title,body,titleManual);
-  const dirty=currentSignature!==savedSignature;
+  const dirty=currentSignature!==savedSignature||!editing&&!!window.NexoAttachments?.hasDraft();
   const statusText=dirty?'Sin guardar':(editing?'✓ Guardado':'Empieza a escribir…');
   const statusState=dirty?'dirty':(editing?'saved':'idle');
-  const html='<div class="note-compose modal-form"><div class="note-compose-top"><span id="noteSaveStatus" class="note-save-status" data-state="'+statusState+'">'+statusText+'</span><button id="noteSave" class="icon-button primary" type="button" aria-label="Guardar nota" title="Guardar nota">'+uiIcon('save')+'</button></div><label>Título<input id="noteTitle" type="text" maxlength="120" value="'+escAttr(title)+'" placeholder="Se generará automáticamente al escribir"></label><div class="small muted note-title-help">Nexo propone el título a partir de la idea principal. Si lo cambias tú, dejará de modificarlo.</div><label>Anotación<textarea id="noteBody" rows="10" placeholder="Escribe o dicta lo que quieras conservar…">'+esc(body)+'</textarea></label><div class="small muted">La nota solo se guarda al pulsar el disquete. Nexo conserva un borrador temporal únicamente para recuperar una edición interrumpida.</div></div><div id="noteSavedActions" class="modal-actions wrap-actions '+(editing?'':'hidden')+'"><button id="noteDelete" class="danger-button" type="button">Eliminar</button><button id="noteShare" class="secondary-button" type="button">'+uiIcon('share')+' Compartir</button></div>';
+  const html='<div class="note-compose modal-form"><div class="note-compose-top"><span id="noteSaveStatus" class="note-save-status" data-state="'+statusState+'">'+statusText+'</span><button id="noteSave" class="icon-button primary" type="button" aria-label="Guardar nota" title="Guardar nota">'+uiIcon('save')+'</button></div><label>Título<input id="noteTitle" type="text" maxlength="120" value="'+escAttr(title)+'" placeholder="Se generará automáticamente al escribir"></label><div class="small muted note-title-help">Nexo propone el título a partir de la idea principal. Si lo cambias tú, dejará de modificarlo.</div><label>Anotación<textarea id="noteBody" rows="10" placeholder="Escribe o dicta lo que quieras conservar…">'+esc(body)+'</textarea></label><div class="small muted">La nota se guarda al pulsar el disquete o al añadir un adjunto. Nexo conserva un borrador temporal únicamente para recuperar una edición interrumpida.</div>'+(window.NexoAttachments?.sectionHtml(editing?Number(id):window.NexoAttachments.NOTE_DRAFT)||'')+'</div><div id="noteSavedActions" class="modal-actions wrap-actions '+(editing?'':'hidden')+'"><button id="noteDelete" class="danger-button" type="button">Eliminar</button><button id="noteShare" class="secondary-button" type="button">'+uiIcon('share')+' Compartir</button></div>';
   openModal(editing?'Editar nota':'Nueva nota',html);
   if(editing){$('#modalBody').insertAdjacentHTML('beforeend',relatedOwnersSectionHtml('note',Number(id)));bindRelatedOwners($('#modalBody'));}
 
@@ -1834,6 +1841,7 @@ function eventDetailOverviewHtml(item,alerts,locationButtonId,statusOverride='')
     '</section>'+
     '<section class="event-detail-alerts" aria-label="Recordatorios configurados"><div class="event-detail-alert-title">'+uiIcon('bell')+'<strong>Avisos y recordatorios</strong></div><div class="event-detail-alert-tags">'+alertsLabel+'</div>'+
       (leadTimes.length&&item.voiceEnabled?'<small>Lectura por voz activada</small>':'')+'</section>'+
+    (window.NexoAttachments?.sectionHtml(Number(item.seriesId||item.id),item.recurring?'Se ven en todas las repeticiones.':'')||'')+
     eventParticipantAvatarsHtml(item,'event-participant-avatars--detail')+eventLocationShortcutHtml(item,locationButtonId)+'</div>';
 }
 
@@ -4461,6 +4469,12 @@ window.NexoUI={
     renderDocumentFile();
     if(result.error)showDocumentError(result.error);
   },
+  onAttachmentsChanged(raw){window.NexoAttachments?.changed(raw);},
+  /** Falso solo si había texto pendiente y no se ha podido guardar. */
+  saveNoteBeforeAttaching(){
+    if(!state.noteEditor||!$('#noteTitle')?.value.trim()&&!$('#noteBody')?.value.trim())return true;
+    return !noteHasUnsavedChanges()||saveNoteEditor();
+  },
   onDocumentActionResult(message){toast(message||'No se pudo completar la acción.', '',null,5500);},
   onVoiceTranscribed(text){
     const spoken=String(text||'').trim(),managedBase=managedVoiceFullText(true);
@@ -4569,6 +4583,7 @@ window.NexoUI={
   handleBack(){
     if(!$('#voiceOverlay').classList.contains('hidden')){stopManagedDictation();return true;}
     if(!$('#confirmModal').classList.contains('hidden')){$('#confirmModal').classList.add('hidden');return true;}
+    if(window.NexoAttachments?.handleBack())return true;
     if(!$('#modal').classList.contains('hidden')){closeModal();return true;}
     return navigateBack();
   }

@@ -86,6 +86,8 @@ import java.util.ArrayList;
 import java.util.Locale;
 import com.jruiz.nexo.documents.DocumentFiles;
 import com.jruiz.nexo.documents.DocumentProvider;
+import com.jruiz.nexo.documents.AttachmentImporter;
+import com.jruiz.nexo.documents.ItemAttachments;
 
 public class MainActivity extends Activity {
     private static final int REQ_LOCATION = 101;
@@ -104,7 +106,14 @@ public class MainActivity extends Activity {
     private static final int REQ_SMS = 114;
     private static final int REQ_NEXO_FAMILIA_IMPORT = 115;
     private static final int REQ_BACKUP_EXISTING = 116;
+    private static final int REQ_ATTACHMENT = 117;
     private String pendingDocumentRequest = "";
+    /** Se conservan si Android recrea Nexo mientras la cámara o el selector están abiertos. */
+    private long attachmentOwner = 0L;
+    private boolean attachmentPhoto = false;
+    private String attachmentCameraFile = "";
+    private boolean attachmentRestarted = false;
+    private JSONObject pendingAttachmentResult;
     private String pendingDocumentExportPath = "";
 
     private WebView webView;
@@ -166,6 +175,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            attachmentOwner = savedInstanceState.getLong("attachmentOwner");
+            attachmentPhoto = savedInstanceState.getBoolean("attachmentPhoto");
+            attachmentCameraFile = savedInstanceState.getString("attachmentCameraFile", "");
+            attachmentRestarted = attachmentOwner != 0L;
+        }
         db = new DatabaseHelper(getApplicationContext());
         // Limpieza única de credenciales antiguas: AndroidKeyStore es lento (IPC),
         // así que se hace fuera del hilo principal para no retrasar el arranque.
@@ -195,6 +210,13 @@ public class MainActivity extends Activity {
             if(error!=null&&NexoAutoBackup.failureCount(this)>=3&&!isFinishing()&&!isDestroyed())
                 Toast.makeText(this,"La copia automática de Nexo necesita atención. Revisa Ajustes.",Toast.LENGTH_LONG).show();
         });
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putLong("attachmentOwner", attachmentOwner);
+        state.putBoolean("attachmentPhoto", attachmentPhoto);
+        state.putString("attachmentCameraFile", attachmentCameraFile);
     }
 
     @Override protected void onStart() {
@@ -341,6 +363,7 @@ public class MainActivity extends Activity {
                 if (updateManager != null) jsCallbackJson("onUpdateStatusChanged", updateManager.getStatus());
                 deliverIncomingIfReady();
                 deliverInboxReviewIfReady();
+                deliverAttachmentResult();
                 if (headerWeather != null) headerWeather.refresh(true);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -838,6 +861,85 @@ public class MainActivity extends Activity {
         } catch(Exception ignored) {}
     }
 
+    // ── Fotos y archivos de notas y eventos ──────────────────────────
+
+    private void chooseAttachment(long owner,String source) {
+        attachmentOwner=owner;
+        attachmentPhoto=!"file".equals(source);
+        attachmentCameraFile="";
+        try {
+            Intent intent;
+            if("camera".equals(source)) {
+                File photo=AttachmentImporter.newCameraFile(this);
+                Uri target=androidx.core.content.FileProvider.getUriForFile(this,"com.jruiz.nexo.camera",photo);
+                attachmentCameraFile=photo.getPath();
+                intent=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,target);
+                intent.setClipData(ClipData.newRawUri("",target));
+                intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else if("gallery".equals(source)&&Build.VERSION.SDK_INT>=33) {
+                intent=new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,20);
+            } else {
+                intent=new Intent(attachmentPhoto?Intent.ACTION_GET_CONTENT:Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType(attachmentPhoto?"image/*":"*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+            }
+            startActivityForResult(intent,REQ_ATTACHMENT);
+        } catch(Exception e) {
+            if(!attachmentCameraFile.isEmpty())new File(attachmentCameraFile).delete();
+            attachmentCameraFile="";
+            attachmentResult(owner,0,"camera".equals(source)?"No se pudo abrir la cámara.":"No se pudo abrir el selector.");
+        }
+    }
+
+    private void receiveAttachments(int resultCode,Intent data) {
+        long owner=attachmentOwner;boolean photo=attachmentPhoto;
+        File taken=attachmentCameraFile.isEmpty()?null:new File(attachmentCameraFile);
+        attachmentOwner=0L;attachmentCameraFile="";
+        if(owner==0L)return;
+        ArrayList<Uri> uris=new ArrayList<>();
+        if(taken==null&&resultCode==RESULT_OK&&data!=null) {
+            ClipData several=data.getClipData();
+            if(several!=null)for(int n=0;n<several.getItemCount();n++)uris.add(several.getItemAt(n).getUri());
+            else if(data.getData()!=null)uris.add(data.getData());
+        }
+        new Thread(()->{
+            int added=0;String error="";
+            try {
+                if(taken!=null) {
+                    if(resultCode==RESULT_OK&&taken.length()>0) { AttachmentImporter.camera(this,db,owner,taken);added++; }
+                } else for(Uri uri:uris) {
+                    try { AttachmentImporter.uri(this,db,owner,uri,photo);added++; }
+                    catch(AttachmentImporter.TooBigException e) { error=e.getMessage(); }
+                    catch(Exception e) { error="No se pudo adjuntar. Comprueba que el archivo esté disponible y que haya espacio libre."; }
+                }
+            } catch(Exception e) { error="No se pudo guardar la foto. Comprueba el espacio libre."; }
+            finally { if(taken!=null)taken.delete(); }
+            attachmentResult(owner,added,error);
+        },"nexo-attachment-import").start();
+    }
+
+    private void attachmentResult(long owner,int added,String error) {
+        runOnUiThread(()->{
+            try { pendingAttachmentResult=new JSONObject().put("owner",owner).put("added",added).put("error",error); }
+            catch(Exception ignored) {}
+            deliverAttachmentResult();
+        });
+    }
+
+    private void deliverAttachmentResult() {
+        if(!pageReady||pendingAttachmentResult==null)return;
+        JSONObject result=pendingAttachmentResult;pendingAttachmentResult=null;
+        // Tras recrearse, la interfaz arranca en Inicio: debe volver a la nota o al evento.
+        try { result.put("reopen",attachmentRestarted); } catch(Exception ignored) {}
+        attachmentRestarted=false;
+        jsCallbackJson("onAttachmentsChanged",result);
+    }
+
+    private void withAttachment(long id,java.util.function.Consumer<JSONObject> action) {
+        try { action.accept(ItemAttachments.get(this,db,id)); }
+        catch(Exception e) { jsCallback("onDocumentActionResult","Este adjunto ya no está disponible."); }
+    }
+
     private void openAttachment(String path,String name,String mime,boolean share) {
         runOnUiThread(()->{
             try {
@@ -858,16 +960,15 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void exportDocument(long id) {
+    private void exportDocument(String path,String fileName,String mime) {
         runOnUiThread(()->{
             if(!pendingDocumentExportPath.isEmpty())return;
             try {
-                JSONObject item=db.getItem(id);
-                File file=DocumentFiles.requireStored(new File(getFilesDir(),"attachments"),item.optString("attachmentPath"));
-                String name=item.optString("attachmentName",file.getName());
+                File file=DocumentFiles.requireStored(new File(getFilesDir(),"attachments"),path);
+                String name=fileName.isBlank()?file.getName():fileName;
                 Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType(DocumentProvider.mimeType(name,item.optString("attachmentMime")));
+                intent.setType(DocumentProvider.mimeType(name,mime));
                 intent.putExtra(Intent.EXTRA_TITLE,name);
                 pendingDocumentExportPath=file.getPath();
                 startActivityForResult(intent,REQ_DOCUMENT_EXPORT);
@@ -1338,6 +1439,10 @@ public class MainActivity extends Activity {
             if (resultCode == RESULT_OK && data != null && data.getData() != null && id != null && !id.isEmpty()) {
                 exportRecordingToUri(id, data.getData());
             }
+            return;
+        }
+        if (requestCode == REQ_ATTACHMENT) {
+            receiveAttachments(resultCode,data);
             return;
         }
         if (requestCode == REQ_DOCUMENT_FILE) {
@@ -2404,7 +2509,26 @@ public class MainActivity extends Activity {
                 return file.length();
             } catch(Exception ignored) { return 0L; }
         }
-        @JavascriptInterface public void downloadDocument(long id) { MainActivity.this.exportDocument(id); }
+        @JavascriptInterface public void downloadDocument(long id) {
+            JSONObject item=db.getItem(id);
+            MainActivity.this.exportDocument(item.optString("attachmentPath"),item.optString("attachmentName"),item.optString("attachmentMime"));
+        }
+        @JavascriptInterface public String getAttachments(long owner) {
+            try { return ItemAttachments.list(MainActivity.this,db,owner).toString(); } catch(Exception e) { return "[]"; }
+        }
+        @JavascriptInterface public void addAttachments(long owner,String source) { runOnUiThread(()->MainActivity.this.chooseAttachment(owner,source)); }
+        @JavascriptInterface public void openAttachment(long id) {
+            withAttachment(id,a->MainActivity.this.openAttachment(a.optString("path"),a.optString("name"),a.optString("mime"),false));
+        }
+        @JavascriptInterface public void shareAttachment(long id) {
+            withAttachment(id,a->MainActivity.this.openAttachment(a.optString("path"),a.optString("name"),a.optString("mime"),true));
+        }
+        @JavascriptInterface public void exportAttachment(long id) {
+            withAttachment(id,a->MainActivity.this.exportDocument(a.optString("path"),a.optString("name"),a.optString("mime")));
+        }
+        @JavascriptInterface public boolean removeAttachment(long id) { return ItemAttachments.remove(MainActivity.this,db,id); }
+        @JavascriptInterface public boolean claimDraftAttachments(long noteId) { return ItemAttachments.claimDraft(db,noteId); }
+        @JavascriptInterface public void discardDraftAttachments() { ItemAttachments.discardDraft(MainActivity.this,db); }
         @JavascriptInterface public void shareDocument(long id) {
             JSONObject item=db.getItem(id);
             MainActivity.this.openAttachment(item.optString("attachmentPath"),item.optString("attachmentName"),item.optString("attachmentMime"),true);

@@ -105,3 +105,5 @@ body .floating-actions.floating-actions--bar{bottom:calc(80px + env(safe-area-in
 @media(prefers-reduced-motion:reduce){.notes-index-head .ui-icon{transition:none}}
 #modalBody .note-reader{grid-template-columns:minmax(0,1fr)}
 .note-reader-toolbar>#noteReaderEvent{flex:1 1 150px;white-space:nowrap}
+.notes-row-clip{display:inline-flex;align-self:center;flex:none;color:var(--nx-text-2)}
+.notes-row-head .notes-row-clip .ui-icon{color:inherit}

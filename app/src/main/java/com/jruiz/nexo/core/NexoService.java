@@ -7,6 +7,7 @@ import android.content.Context;
 import com.jruiz.nexo.data.DatabaseHelper;
 import com.jruiz.nexo.reminders.ReminderScheduler;
 import com.jruiz.nexo.documents.DocumentFiles;
+import com.jruiz.nexo.documents.ItemAttachments;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -116,9 +117,18 @@ public class NexoService {
             for (int i=0;i<deleted.length();i++) {
                 JSONObject item = deleted.optJSONObject(i); if (item == null) continue;
                 long id = item.optLong("id",0); String path = item.optString("attachmentPath","");
-                if (id>0 && db.purgeDeletedItem(id) && !path.isBlank()) { discardUnusedAttachment(path); }
+                if (id>0) purge(id,path);
             }
         } catch (Exception ignored) {}
+    }
+
+    /** Borrado definitivo, junto con los ficheros que ya no usa nadie. */
+    private boolean purge(long id,String path) {
+        java.util.List<java.io.File> files=ItemAttachments.files(context,db,id);
+        if(!db.purgeDeletedItem(id))return false;
+        discardUnusedAttachment(path);
+        for(java.io.File file:files)ItemAttachments.deleteUnused(db,file);
+        return true;
     }
 
     /** Clasificación local inmediata: no necesita Internet ni servicios externos. */
@@ -436,8 +446,7 @@ public class NexoService {
             JSONObject item = db.getItemIncludingDeleted(itemId);
             if (itemId <= 0 || item.length() == 0 || item.optLong("deletedAt", 0) <= 0) return out.put("ok", false);
             String path = item.optString("attachmentPath", "");
-            boolean ok = db.purgeDeletedItem(itemId);
-            if (ok && !path.isBlank()) { discardUnusedAttachment(path); }
+            boolean ok = purge(itemId,path);
             out.put("ok", ok);
         } catch (Exception e) { try { out.put("ok", false); } catch (Exception ignored) {} }
         return out;
