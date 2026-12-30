@@ -1,8 +1,10 @@
-# Nexo 3.12.0
+# Nexo 3.12.1
 
 Nexo es una aplicación Android **local-first** para organizar agenda, tareas, recordatorios, medicación, notas, documentos, listas, escritos, libros, grabaciones, lugares y capturas de Inbox desde una única interfaz.
 
-Esta versión corresponde a **Nexo 3.12.0**, `versionCode 200`, `applicationId com.jruiz.nexo` y base de datos local `nexo.db` esquema **35**.
+Esta versión corresponde a **Nexo 3.12.1**, `versionCode 201`, `applicationId com.jruiz.nexo` y base de datos local `nexo.db` esquema **35**.
+
+**Nuevo en 3.12.1:** Al abrir un evento creado desde una nota, una lista o un documento ves «Vinculado a» y puedes ir a su origen con un toque. También en los eventos que ya tenías. Actualización opcional.
 
 **Nuevo en 3.12.0:** Fotos y archivos en notas y eventos: haz una foto o elígela de la galería, o adjunta un PDF u otro archivo; entran en tu copia de seguridad. Además, crea un evento desde una nota, una lista o un documento, y ya puedes borrar entero el título de una nota sin que reaparezca. Actualización opcional.
 

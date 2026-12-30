@@ -1,3 +1,9 @@
+## Nexo 3.12.1 — La nota, a un toque desde el evento
+
+- Al abrir un evento con vínculos se ve «Vinculado a» bajo los datos principales, con acceso a la nota, la lista o el documento. Antes quedaba escondido tras el botón «Vínculos».
+- Vale también para los eventos ya creados y para las series.
+- Misma base de datos (esquema 35), formato de copia y firma. Actualización opcional, versionCode 201.
+
 ## Nexo 3.12.0 — Fotos y archivos en notas y eventos
 
 - **Adjuntos**: notas y eventos tienen una sección «Adjuntos». «Añadir» permite hacer una foto, elegir una o varias de la galería o adjuntar un archivo (PDF, Word, Excel u otro, hasta 25 MB). No pide permiso de cámara.

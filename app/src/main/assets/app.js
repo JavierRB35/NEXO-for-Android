@@ -1892,10 +1892,12 @@ function bindCompactRecordActions(){
     edit.hidden=editor.open;save.hidden=!editor.open;
     if(isEventDetail){
       $('#modalBody .event-detail-overview').hidden=editor.open;
-      if(editor.open){
-        const links=$('#eventDetailLinksPanel');
-        if(links)links.hidden=true;
-        bar.querySelector('#editLinkButton,#occLinkButton')?.setAttribute('aria-expanded','false');
+      const links=$('#eventDetailLinksPanel');
+      if(links){
+        // Lo vinculado se ve al abrir la cita, bajo los datos principales; al editar se recoge.
+        if(editor.open)editor.before(links);else $('#modalBody .event-detail-main')?.after(links);
+        links.hidden=editor.open||!links.querySelector('.linked-resource-row');
+        bar.querySelector('#editLinkButton,#occLinkButton')?.setAttribute('aria-expanded',String(!links.hidden));
       }
     }
   };
@@ -1909,7 +1911,7 @@ const RELATED_KIND_ICONS={list:'list',note:'note',document:'file'};
 function relatedLinksSectionHtml(ownerId){
   const links=parseNative(NexoNative.getRelatedResources(Number(ownerId)),[]);
   return '<section class="linked-resources" data-linked-owner="'+Number(ownerId)+'"><div class="linked-resources-header">'+
-    '<strong>'+uiIcon('link')+' Vinculados</strong>'+
+    '<strong>'+uiIcon('link')+(links.length?' Vinculado a':' Vinculados')+'</strong>'+
     '<button type="button" class="linked-add" data-related-add="'+Number(ownerId)+'" aria-label="Vincular lista, nota o documento. '+links.length+' vínculo'+(links.length===1?'':'s')+' existente'+(links.length===1?'':'s')+'">'+uiIcon('link')+' Vincular'+(links.length?'<span class="linked-add-count">'+links.length+'</span>':'')+'</button></div>'+
     (links.length?links.map(r=>'<div class="linked-resource-row">'+
       '<button type="button" class="linked-resource-open" data-related-open="'+escAttr(r.kind)+'" data-related-id="'+Number(r.id)+'">'+

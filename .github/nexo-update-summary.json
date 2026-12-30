@@ -1,4 +1,4 @@
 {
-  "versionName": "3.12.0",
-  "notes": "Fotos y archivos en notas y eventos: haz una foto o elígela de la galería, o adjunta un PDF u otro archivo; entran en tu copia de seguridad. Además, crea un evento desde una nota, una lista o un documento, y ya puedes borrar entero el título de una nota sin que reaparezca. Actualización opcional."
+  "versionName": "3.12.1",
+  "notes": "Al abrir un evento creado desde una nota, una lista o un documento ves «Vinculado a» y puedes ir a su origen con un toque. También en los eventos que ya tenías. Actualización opcional."
 }
