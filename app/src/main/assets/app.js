@@ -1275,7 +1275,11 @@ function noteSignature(title,body,titleManual=false){
 function currentNoteSignature(){
   const ed=state.noteEditor;
   if(!ed)return '';
-  return noteSignature($('#noteTitle')?.value||'', $('#noteBody')?.value||'', !!ed.titleManual);
+  const body=$('#noteBody')?.value||'';
+  let title=$('#noteTitle')?.value||'';
+  // Un título automático vaciado equivale al que Nexo volverá a proponer.
+  if(!ed.titleManual&&!title.trim())title=noteSuggestedTitle(body);
+  return noteSignature(title,body,!!ed.titleManual);
 }
 
 function noteHasUnsavedChanges(){
@@ -1473,10 +1477,11 @@ function openNoteComposer(id=0,prefill='',titlePrefill='',titleManualPrefill=fal
   });
   titleEl.addEventListener('input',()=>{
     const ed=state.noteEditor;if(!ed)return;
-    if(titleEl.value.trim())ed.titleManual=true;
-    else{ed.titleManual=false;refreshAutoNoteTitle();}
+    // Vacío, vuelve a ser automático, pero no se rellena mientras se está escribiendo en él.
+    ed.titleManual=!!titleEl.value.trim();
     markNoteDirty();
   });
+  titleEl.addEventListener('blur',()=>{if(!titleEl.value.trim())refreshAutoNoteTitle();});
 
   $('#noteSave').addEventListener('click',()=>{
     if(saveNoteEditor())toast('Nota guardada');

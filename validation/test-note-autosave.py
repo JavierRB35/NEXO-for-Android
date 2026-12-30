@@ -41,8 +41,8 @@ assert "Se encontró una edición de esta nota que no llegó a guardarse" in js
 assert 'placeholder="Se generará automáticamente al escribir"' in composer
 assert 'if(!titleManual&&!title)title=noteSuggestedTitle(body);' in composer
 assert 'NexoNative.suggestNoteTitle(text)' in js
-assert 'if(titleEl.value.trim())ed.titleManual=true;' in composer
-assert 'else{ed.titleManual=false;refreshAutoNoteTitle();}' in composer
+assert 'ed.titleManual=!!titleEl.value.trim();' in composer
+assert "titleEl.addEventListener('blur',()=>{if(!titleEl.value.trim())refreshAutoNoteTitle();});" in composer
 assert 'noteTitleManual' in composer
 assert 'NoteTitleEngine.derive(body)' in java
 

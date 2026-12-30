@@ -65,6 +65,7 @@ python3 validation/test-notes-card-scroll.py
 python3 validation/test-contextual-fabs-notes.py
 node validation/test-notes-reading-ui.mjs
 node validation/test-notes-index.mjs
+node validation/test-note-title-clear.mjs
 node --check app/src/main/assets/quick-add.js
 node validation/test-quick-add.mjs
 python validation/test-medication-repeat-integration.py
