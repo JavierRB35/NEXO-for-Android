@@ -31,3 +31,10 @@
 .quick-add-actions{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 0 2px;background:var(--nx-elevated);box-shadow:0 30px 0 var(--nx-elevated)}
 .quick-add-actions button{min-height:50px;margin:0;border-radius:16px}
 .quick-add-actions .nexo-unified-save{width:100%}
+
+/* Evento creado desde una nota, lista o documento: se ve a qué queda asociado. */
+.quick-add-link{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:var(--nx-primary-soft);color:var(--nx-text)}
+.quick-add-link>span{flex:1;min-width:0}
+.quick-add-link small{display:block;color:var(--nx-text-2);font-size:.8rem}
+.quick-add-link strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-add-link .ui-icon{flex:none;width:20px;height:20px;color:var(--nx-primary)}

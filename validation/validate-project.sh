@@ -65,7 +65,10 @@ python3 validation/test-notes-card-scroll.py
 python3 validation/test-contextual-fabs-notes.py
 node validation/test-notes-reading-ui.mjs
 node validation/test-notes-index.mjs
+node validation/test-note-title-clear.mjs
 node --check app/src/main/assets/quick-add.js
+node --check app/src/main/assets/attachments.js
+node validation/test-attachments.mjs
 node validation/test-quick-add.mjs
 python validation/test-medication-repeat-integration.py
 python validation/test-transcription-integration.py
@@ -121,8 +124,9 @@ import xml.etree.ElementTree as ET
 for p in Path('app/src/main').rglob('*.xml'):
     ET.parse(p)
 js=Path('app/src/main/assets/app.js').read_text()
+assets='\n'.join(p.read_text() for p in Path('app/src/main/assets').glob('*.js'))
 java=Path('app/src/main/java/com/jruiz/nexo/MainActivity.java').read_text()
-used=set(re.findall(r'\bNexoNative\.([A-Za-z_][A-Za-z0-9_]*)\s*\(',js))
+used=set(re.findall(r'\bNexoNative\.([A-Za-z_][A-Za-z0-9_]*)\s*\(',assets))
 exposed=set(re.findall(r'@JavascriptInterface\s+public\s+[\w<>\[\]]+\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(',java))
 missing=sorted(used-exposed)
 if missing:

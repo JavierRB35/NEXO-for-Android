@@ -26,6 +26,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String ITEM_SELECT_WITH_REMINDER =
             "SELECT items.*, EXISTS(SELECT 1 FROM reminders reminder_flag WHERE reminder_flag.item_id=items.id) AS has_reminder, " +
             "(SELECT author FROM share_links shared WHERE shared.item_id=items.id AND shared.mine=0 AND shared.state='active' LIMIT 1) AS share_from, " +
+            "(SELECT COUNT(*) FROM item_attachments attached WHERE attached.item_id=items.id) AS attachment_count, " +
             "(SELECT COUNT(*) FROM record_links linked WHERE linked.owner_item_id=items.id " +
             "AND ((linked.resource_kind='list' AND EXISTS(SELECT 1 FROM lists linked_list WHERE linked_list.id=linked.resource_id)) " +
             "OR (linked.resource_kind IN ('note','document') AND EXISTS(SELECT 1 FROM items linked_item " +
@@ -39,9 +40,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         com.jruiz.nexo.backup.NexoAutoBackup.watch(context);
     }
 
-    /** Las tablas de «Compartir agenda» no cambian el esquema: las copias siguen sirviendo en versiones anteriores. */
+    /** Las tablas de «Compartir agenda» y de adjuntos no cambian el esquema: las copias siguen sirviendo en versiones anteriores. */
     @Override public void onOpen(SQLiteDatabase db) {
-        if (!db.isReadOnly()) com.jruiz.nexo.share.ShareStore.createTables(db);
+        if (db.isReadOnly()) return;
+        com.jruiz.nexo.share.ShareStore.createTables(db);
+        com.jruiz.nexo.documents.ItemAttachments.createTables(db);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -1962,7 +1965,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             db.delete("recurrence_exceptions", "series_id=?", new String[]{String.valueOf(id)});
             db.delete("item_people", "item_id=?", new String[]{String.valueOf(id)});
             int rows = db.delete("items", "id=? AND deleted_at>0", new String[]{String.valueOf(id)});
-            if (rows > 0) com.jruiz.nexo.share.ShareStore.onItemPurged(db, id);
+            if (rows > 0) {
+                com.jruiz.nexo.share.ShareStore.onItemPurged(db, id);
+                com.jruiz.nexo.documents.ItemAttachments.onItemPurged(db, id);
+            }
             db.setTransactionSuccessful();
             return rows > 0;
         } finally { db.endTransaction(); }
@@ -2115,9 +2121,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         getWritableDatabase().delete("recurrence_exceptions", "series_id=? AND occurrence_at>=?", new String[]{String.valueOf(seriesId), String.valueOf(occurrenceAt)});
     }
 
-    /** La parte nueva de una serie partida sigue compartida con la otra persona. */
+    /** La parte nueva de una serie partida sigue compartida con la otra persona y conserva los adjuntos. */
     public void inheritShare(long seriesId, long newSeriesId, long occurrenceAt) {
-        if (newSeriesId > 0) com.jruiz.nexo.share.ShareStore.onSeriesSplit(this, seriesId, newSeriesId, occurrenceAt);
+        if (newSeriesId <= 0) return;
+        com.jruiz.nexo.share.ShareStore.onSeriesSplit(this, seriesId, newSeriesId, occurrenceAt);
+        com.jruiz.nexo.documents.ItemAttachments.onSeriesSplit(getWritableDatabase(), seriesId, newSeriesId);
     }
 
     /** Devuelve la clave original de la próxima aparición efectiva posterior a afterMillis. */
@@ -2218,6 +2226,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT 1 FROM items WHERE attachment_path=? LIMIT 1",new String[]{path})) {
             if(c.moveToFirst()) return true;
         }
+        if(com.jruiz.nexo.documents.ItemAttachments.references(getReadableDatabase(),path)) return true;
         // Las facturas de mantenimiento también son propietarias de su fichero.
         try(Cursor c=getReadableDatabase().rawQuery("SELECT 1 FROM vehicle_services WHERE attachment_path=? LIMIT 1",new String[]{path})) {
             if(c.moveToFirst()) return true;
@@ -2847,7 +2856,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             o.put("lists", scalar("SELECT COUNT(*) FROM lists"));
             o.put("documents", scalar("SELECT COUNT(*) FROM items WHERE deleted_at=0 AND (category='Documentos' OR attachment_path<>'')"));
             o.put("reminders", scalar("SELECT COUNT(*) FROM reminders"));
-            o.put("attachments", scalar("SELECT COUNT(*) FROM items WHERE deleted_at=0 AND attachment_path<>''"));
+            o.put("attachments", scalar("SELECT COUNT(*) FROM items WHERE deleted_at=0 AND attachment_path<>''") + scalar("SELECT COUNT(*) FROM item_attachments"));
             o.put("journal", scalar("SELECT COUNT(*) FROM journal_entries"));
             o.put("medications", scalar("SELECT COUNT(*) FROM medications"));
             o.put("people", scalar("SELECT COUNT(*) FROM people WHERE archived_at=0"));
@@ -3754,6 +3763,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             o.put("linkCount",linkCountIndex>=0 ? Math.max(0,c.getInt(linkCountIndex)) : 0);
             int shareIndex=c.getColumnIndex("share_from");
             if (shareIndex>=0 && !c.isNull(shareIndex)) o.put("shareFrom",c.getString(shareIndex));
+            int attachmentIndex=c.getColumnIndex("attachment_count");
+            o.put("attachmentCount",(attachmentIndex>=0?c.getInt(attachmentIndex):0)+(o.optString("attachmentPath").isBlank()?0:1));
             attachItemPeople(o);
         } catch (Exception ignored) {}
         return o;

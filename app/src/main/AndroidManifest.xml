@@ -162,6 +162,17 @@
             android:exported="false"
             android:grantUriPermissions="true" />
 
+        <!-- La cámara del teléfono deja aquí la foto. Nexo no pide permiso de cámara. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.jruiz.nexo.camera"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/attachment_paths" />
+        </provider>
+
         <provider
             android:name=".recordings.RecordingProvider"
             android:authorities="com.jruiz.nexo.recordings"

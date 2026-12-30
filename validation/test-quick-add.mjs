@@ -25,14 +25,20 @@ const found={
   'Tomar jarabe':{type:'medication',title:'Tomar jarabe',category:'Mi salud'}
 };
 const classify=text=>JSON.stringify({type:'note',title:text,category:'Otro',dueDate:'',dueTime:'',warnings:[],reminderLeadMinutes:[],recurrence:'none',...(found[text]||{})});
+const records=[{id:20,type:'note',title:'Reunión',body:'Llevar presupuesto'},{id:21,type:'note',title:'Tomar jarabe',body:''},{id:23,type:'document',title:'Dentista el 29 con Ana'}];
+const links=[];let canLink=true;
 const native={
-  getAppVersion:()=>'3.11.0',getDisplayMode:()=>'comfortable',getStartScreen:()=>'today',
+  getAppVersion:()=>'3.12.0',getDisplayMode:()=>'comfortable',getStartScreen:()=>'today',
   getHomeDashboard:()=>JSON.stringify({upcoming:[],today:[event(1,'Vacaciones'),event(2,'Llamar',{type:'task'}),event(3,'Enviado',{type:'task',status:'done'})],
     overdueTasks:[],undatedTasks:[],medicationToday:[]}),
   getPeople:()=>JSON.stringify([{id:4,name:'Ana'},{id:5,name:'Mariana'}]),
   classify,classifyAppointment:classify,canScheduleExactAlarms:()=>true,
   getCategoryAlertDefaults:()=>'{"Mi salud":[60,1440]}',
   saveCapture:json=>{if(!canSave)return '{"ok":false,"error":"fallo simulado"}';saved.push(['item',JSON.parse(json)]);return '{"ok":true,"id":9}';},
+  getItem:id=>JSON.stringify(records.find(record=>record.id===id)||{}),getNotes:()=>JSON.stringify([records[0]]),
+  getList:id=>JSON.stringify(id===22?{id:22,title:'Maleta',kind:'Viaje'}:{}),
+  linkRelatedResource:(owner,kind,id)=>{links.push([owner,kind,id]);return JSON.stringify({ok:canLink});},
+  getRelatedOwners:(kind,id)=>JSON.stringify(links.filter(link=>link[1]===kind&&link[2]===id).map(link=>({id:link[0],type:'event',title:'Evento'}))),
   saveNote:json=>{saved.push(['note',JSON.parse(json)]);return 8;}
 };
 const objects=/^(getBackup|getMore|getLastParking|getToday|getUpdate|getAbout|getRecordingStatus|getTranscription|getHeader|getCommunication|getNexoFamiliaCloud|getNexoFamiliaImport|getInputHub|getMedicationMessageS|getJournalDailyPick|getCategoryAlert|getStartupWeather|getFamilyStyle|parse|interpret)/;
@@ -41,7 +47,7 @@ w.NexoNative=new Proxy(native,{get:(target,key)=>target[key]||(()=>{
   return /Count$|^getPreferred|^getNextOcc/.test(name)?0:objects.test(name)?'{}':name.startsWith('get')?'[]':false;
 })});
 // Un solo ámbito, como en la app: los módulos comparten las funciones de app.js.
-w.eval(['navigation.js','app.js','home-today.js','time-grid.js','calendar-views.js','notes-view.js','quick-add.js'].map(read).join('\n;')+'\n\n;window.__state=state;window.__slot=prepareTimeGridAppointment;window.__voice=applyAppointmentVoice;init();');
+w.eval(['navigation.js','app.js','home-today.js','time-grid.js','calendar-views.js','notes-view.js','quick-add.js'].map(read).join('\n;')+'\n\n;window.__state=state;window.__slot=prepareTimeGridAppointment;window.__voice=applyAppointmentVoice;window.__note=openNoteReader;window.__list=openList;window.__document=openDocumentDetail;init();');
 const $=selector=>w.document.querySelector(selector),all=selector=>[...w.document.querySelectorAll(selector)];
 const values=()=>Object.fromEntries(all('.quick-add-row').map(row=>[row.dataset.quickField,row.querySelector('.quick-add-value').textContent]));
 const type=text=>{$('#quickAddText').value=text;$('#quickAddText').dispatchEvent(new w.Event('input'));};
@@ -108,6 +114,33 @@ $('#modalClose').click();
 // Agenda: el + abre el mismo panel.
 $('[data-panel="appointments"]').click();open();assert.equal($('#modalTitle').textContent,'Añadir a Nexo');$('#modalClose').click();
 assert(closed());
+
+// Crear un evento desde una nota, una lista o un documento: solo falta el día y queda asociado.
+const tick=()=>new Promise(resolve=>setTimeout(resolve,5)),day=value=>{$('#quickDate').value=value;$('#quickDate').dispatchEvent(new w.Event('change'));};
+const total=saved.length,asked=confirms.length;
+$('[data-nav="notes"], [data-panel="notes"]').click();
+w.__note(20);$('#noteReaderEvent').click();
+assert.equal($('#modalTitle').textContent,'Crear evento');assert.equal(values().title,'Reunión');
+assert.match($('.quick-add-link').textContent,/Nota asociada al evento\s*Reunión/);assert(!$('[data-quick-type]'),'Siempre es un evento');
+assert($('#quickDate'),'Pide directamente el día');
+$('#modalClose').click();await tick();
+assert.equal($('#modalTitle').textContent,'Leer nota','Cancelar vuelve a la nota');assert.equal(confirms.length,asked,'Sin cambios no pregunta');
+assert.equal(links.length,0);assert.equal(w.__state.capturePendingLinks.length,0);
+$('#noteReaderEvent').click();$('#quickAddVoice').click();w.NexoUI.onManagedVoiceSegment('con Ana');w.NexoUI.onManagedVoiceStopped();
+assert($('.quick-add-link'),'Dictar no pierde la nota');day('2030-03-14');canLink=false;$('#quickAddSave').click();
+assert(!closed()&&$('.quick-add-link'),'Si falla el vínculo se puede reintentar');canLink=true;$('#quickAddSave').click();
+assert.equal(saved.at(-1)[1].updateItemId,9,'Reintentar no crea otro evento');assert.deepEqual(links.at(-1),[9,'note',20]);
+assert.equal($('#modalTitle').textContent,'Leer nota');assert($('[data-related-owner-open="9"]'),'La nota enseña su evento');
+w.__note(21);$('#noteReaderEvent').click();day('2030-03-14');$('#quickAddSave').click();
+assert.equal(saved.at(-1)[1].type,'event','Un título que parece medicación sigue siendo un evento');assert.deepEqual(links.at(-1),[9,'note',21]);
+assert.doesNotMatch($('#toastText').textContent,/Calendar/,'Es un evento nuevo, no una actualización');
+$('#modalClose').click();
+w.__list(22);$('#manageListBtn').click();$('#listEventAction').click();day('2030-03-15');$('#quickAddSave').click();
+assert.deepEqual(links.at(-1),[9,'list',22]);assert(closed()&&$('#panelTitle').textContent==='Maleta'&&$('[data-related-owner-open]'),'Vuelve a la lista');
+w.__document(23);$('#documentDetailEvent').click();assert.match($('.quick-add-link').textContent,/Documento asociado/);
+assert(!$('#quickDate'),'Si el título ya dice el día no se pide');$('#quickAddMore').click();
+assert.equal(w.__state.screen,'save');assert.equal(w.__state.capturePendingLinks.length,1,'Más opciones conserva la asociación');
+assert.equal(saved.length,total+4);
 assert.deepEqual(errors,[]);
-console.log('OK: panel «Añadir a Nexo» en Inicio, Calendario y Agenda');
+console.log('OK: panel «Añadir a Nexo» en Inicio, Calendario y Agenda; crear evento desde nota, lista o documento');
 process.exit(0);

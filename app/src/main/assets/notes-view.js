@@ -125,7 +125,7 @@
   function rowHtml(note,needle,now,grouped){
     const labels=labelsOf(note).join(', '),body=excerpt(note.body,needle);
     return `<button type="button" class="notes-row" data-note-read="${Number(note.id)||0}">
-      <span class="notes-row-head">${note.favorite&&!grouped?uiIcon('pushpin'):''}<strong>${highlight(titleOf(note),needle)}</strong><time>${esc(shortDate(note,now))}</time></span>
+      <span class="notes-row-head">${note.favorite&&!grouped?uiIcon('pushpin'):''}<strong>${highlight(titleOf(note),needle)}</strong>${Number(note.attachmentCount)>0?`<span class="notes-row-clip" role="img" aria-label="Con adjuntos">${window.NexoAttachments?.CLIP||''}</span>`:''}<time>${esc(shortDate(note,now))}</time></span>
       ${labels||body?`<span class="notes-row-text">${labels?`<b>${highlight(labels,needle)}</b>`:''}${highlight(body,needle)}</span>`:''}
     </button>`;
   }

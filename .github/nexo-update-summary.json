@@ -1,4 +1,4 @@
 {
-  "versionName": "3.11.0",
-  "notes": "Compartir agenda: vincula tu Nexo con el de otra persona con un QR o un código y comparte las citas que elijas. Le aparecen solas en su calendario con «Compartida por…» y los dos podéis cambiarlas. Las citas que recibes llevan una rayita verde bajo su símbolo. Actualización opcional."
+  "versionName": "3.12.0",
+  "notes": "Fotos y archivos en notas y eventos: haz una foto o elígela de la galería, o adjunta un PDF u otro archivo; entran en tu copia de seguridad. Además, crea un evento desde una nota, una lista o un documento, y ya puedes borrar entero el título de una nota sin que reaparezca. Actualización opcional."
 }

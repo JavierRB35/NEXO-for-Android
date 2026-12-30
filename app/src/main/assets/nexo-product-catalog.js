@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.11.0",
-  "releaseNotes": "Compartir agenda: vincula tu Nexo con el de otra persona con un QR o un código y comparte las citas que elijas. Le aparecen solas en su calendario con «Compartida por…» y los dos podéis cambiarlas. Las citas que recibes llevan una rayita verde bajo su símbolo. Actualización opcional.",
+  "versionName": "3.12.0",
+  "releaseNotes": "Fotos y archivos en notas y eventos: haz una foto o elígela de la galería, o adjunta un PDF u otro archivo; entran en tu copia de seguridad. Además, crea un evento desde una nota, una lista o un documento, y ya puedes borrar entero el título de una nota sin que reaparezca. Actualización opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [
@@ -28,6 +28,7 @@ window.NexoProductCatalog = {
           "features": [
             "Calendario mensual con eventos seleccionables y agenda diaria organizada por horas",
             "Horas, ubicaciones, categorías, personas, recurrencias y recordatorios",
+            "Fotos y archivos adjuntos en cada evento",
             "Festivos y acceso a Google Maps desde los eventos",
             "Calendario mensual visible y agenda horaria con desplazamiento independiente, regreso sin saltos",
             "Mantener pulsada una franja horaria libre prepara una cita; las citas existentes pueden arrastrarse",
@@ -78,6 +79,8 @@ window.NexoProductCatalog = {
           "description": "Guarda ideas, anotaciones y referencias.",
           "features": [
             "Creación, lectura y edición de notas",
+            "Fotos hechas con la cámara, imágenes de la galería y archivos adjuntos a cada nota",
+            "Crear un evento a partir de una nota, una lista o un documento, vinculado a ella",
             "Índice de títulos, buscador, etiquetas y notas fijadas",
             "Compartir desde la propia nota"
           ]

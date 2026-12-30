@@ -1218,12 +1218,14 @@ function openNoteReader(id){
       <button id="noteReaderShare" class="secondary-button" type="button">${uiIcon('share')} Compartir</button>
       <button id="noteReaderPin" class="icon-action" type="button" aria-pressed="${!!note.favorite}" title="${note.favorite?'Quitar de fijadas':'Fijar arriba'}" aria-label="${note.favorite?'Quitar de fijadas':'Fijar arriba'}">${uiIcon('pushpin')}</button>
       <button id="noteReaderDelete" class="icon-action icon-action--danger" type="button" title="Eliminar nota" aria-label="Eliminar nota">${uiIcon('trash')}</button>
+      <button id="noteReaderEvent" class="secondary-button" type="button">${uiIcon('calendar')} Crear evento</button>
       <div class="note-reader-font-controls" role="group" aria-label="Tamaño del texto">
         <button id="noteReaderFontDown" type="button" aria-label="Reducir letra" title="Reducir letra">A−</button>
         <button id="noteReaderFontUp" type="button" aria-label="Ampliar letra" title="Ampliar letra">A+</button>
       </div>
     </div>
     <section id="noteReaderText" class="note-reader-text" aria-label="Texto completo de la nota" style="font-size:${initialSize}px">${esc(String(note.body||''))||'<span class="muted">Nota sin anotación.</span>'}</section>
+    ${window.NexoAttachments?.sectionHtml(note.id)||''}
     ${relatedOwnersSectionHtml('note',Number(note.id))}
 
   </article>`);
@@ -1231,6 +1233,7 @@ function openNoteReader(id){
   bindRelatedOwners($('#modalBody'));
   $('#noteReaderEdit').addEventListener('click',()=>openNoteComposer(Number(note.id)));
   $('#noteReaderShare').addEventListener('click',()=>NexoNative.shareNexoItem(Number(note.id),0,false));
+  $('#noteReaderEvent').addEventListener('click',()=>createEventFrom('note',note.id,note.title||'Nota sin título',()=>openNoteReader(note.id)));
   $('#noteReaderDelete').addEventListener('click',()=>confirmDeleteItem(note));
   $('#noteReaderPin').addEventListener('click',()=>{
     if(!window.NexoNotes.setPinned(note.id,!note.favorite)){toast('No se pudo cambiar la nota.');return;}
@@ -1275,12 +1278,17 @@ function noteSignature(title,body,titleManual=false){
 function currentNoteSignature(){
   const ed=state.noteEditor;
   if(!ed)return '';
-  return noteSignature($('#noteTitle')?.value||'', $('#noteBody')?.value||'', !!ed.titleManual);
+  const body=$('#noteBody')?.value||'';
+  let title=$('#noteTitle')?.value||'';
+  // Un título automático vaciado equivale al que Nexo volverá a proponer.
+  if(!ed.titleManual&&!title.trim())title=noteSuggestedTitle(body);
+  return noteSignature(title,body,!!ed.titleManual);
 }
 
 function noteHasUnsavedChanges(){
   const ed=state.noteEditor;
-  return !!ed && currentNoteSignature()!==ed.lastSaved;
+  if(!ed)return false;
+  return currentNoteSignature()!==ed.lastSaved||ed.id<=0&&!!window.NexoAttachments?.hasDraft();
 }
 
 function noteDraftStorageKey(id=0){
@@ -1327,6 +1335,7 @@ function saveNoteEditor(){
   const ed=state.noteEditor,titleEl=$('#noteTitle'),bodyEl=$('#noteBody');
   if(!ed||!titleEl||!bodyEl)return false;
   if(!ed.titleManual)refreshAutoNoteTitle();
+  if(ed.id<=0&&!bodyEl.value.trim()&&!titleEl.value.trim())titleEl.value=window.NexoAttachments?.draftTitle()||'';
   const body=bodyEl.value.trim(),title=titleEl.value.trim();
   if(!body&&!title){
     setNoteSaveStatus('Nada que guardar','idle');
@@ -1365,6 +1374,7 @@ function saveNoteEditor(){
       ed.draftKey=noteDraftStorageKey(newId);
       clearNoteRecoveryDraft(oldDraftKey);
       revealSavedNoteActions();
+      window.NexoAttachments?.claimDraft(newId);
       $('#modalTitle').textContent='Editar nota';
     }
     ed.lastSaved=signature;
@@ -1395,7 +1405,10 @@ function showNoteUnsavedGuard(){
   });
   overlay.querySelector('[data-note-close-discard]').addEventListener('click',()=>{
     const ed=state.noteEditor;
-    if(ed)clearNoteRecoveryDraft(ed.draftKey);
+    if(ed){
+      clearNoteRecoveryDraft(ed.draftKey);
+      if(ed.id<=0)window.NexoAttachments?.discardDraft();
+    }
     finish();
     closeModal(true);
   });
@@ -1448,10 +1461,10 @@ function openNoteComposer(id=0,prefill='',titlePrefill='',titleManualPrefill=fal
 
   if(!titleManual&&!title)title=noteSuggestedTitle(body);
   const currentSignature=noteSignature(title,body,titleManual);
-  const dirty=currentSignature!==savedSignature;
+  const dirty=currentSignature!==savedSignature||!editing&&!!window.NexoAttachments?.hasDraft();
   const statusText=dirty?'Sin guardar':(editing?'✓ Guardado':'Empieza a escribir…');
   const statusState=dirty?'dirty':(editing?'saved':'idle');
-  const html='<div class="note-compose modal-form"><div class="note-compose-top"><span id="noteSaveStatus" class="note-save-status" data-state="'+statusState+'">'+statusText+'</span><button id="noteSave" class="icon-button primary" type="button" aria-label="Guardar nota" title="Guardar nota">'+uiIcon('save')+'</button></div><label>Título<input id="noteTitle" type="text" maxlength="120" value="'+escAttr(title)+'" placeholder="Se generará automáticamente al escribir"></label><div class="small muted note-title-help">Nexo propone el título a partir de la idea principal. Si lo cambias tú, dejará de modificarlo.</div><label>Anotación<textarea id="noteBody" rows="10" placeholder="Escribe o dicta lo que quieras conservar…">'+esc(body)+'</textarea></label><div class="small muted">La nota solo se guarda al pulsar el disquete. Nexo conserva un borrador temporal únicamente para recuperar una edición interrumpida.</div></div><div id="noteSavedActions" class="modal-actions wrap-actions '+(editing?'':'hidden')+'"><button id="noteDelete" class="danger-button" type="button">Eliminar</button><button id="noteShare" class="secondary-button" type="button">'+uiIcon('share')+' Compartir</button></div>';
+  const html='<div class="note-compose modal-form"><div class="note-compose-top"><span id="noteSaveStatus" class="note-save-status" data-state="'+statusState+'">'+statusText+'</span><button id="noteSave" class="icon-button primary" type="button" aria-label="Guardar nota" title="Guardar nota">'+uiIcon('save')+'</button></div><label>Título<input id="noteTitle" type="text" maxlength="120" value="'+escAttr(title)+'" placeholder="Se generará automáticamente al escribir"></label><div class="small muted note-title-help">Nexo propone el título a partir de la idea principal. Si lo cambias tú, dejará de modificarlo.</div><label>Anotación<textarea id="noteBody" rows="10" placeholder="Escribe o dicta lo que quieras conservar…">'+esc(body)+'</textarea></label><div class="small muted">La nota se guarda al pulsar el disquete o al añadir un adjunto. Nexo conserva un borrador temporal únicamente para recuperar una edición interrumpida.</div>'+(window.NexoAttachments?.sectionHtml(editing?Number(id):window.NexoAttachments.NOTE_DRAFT)||'')+'</div><div id="noteSavedActions" class="modal-actions wrap-actions '+(editing?'':'hidden')+'"><button id="noteDelete" class="danger-button" type="button">Eliminar</button><button id="noteShare" class="secondary-button" type="button">'+uiIcon('share')+' Compartir</button></div>';
   openModal(editing?'Editar nota':'Nueva nota',html);
   if(editing){$('#modalBody').insertAdjacentHTML('beforeend',relatedOwnersSectionHtml('note',Number(id)));bindRelatedOwners($('#modalBody'));}
 
@@ -1473,10 +1486,11 @@ function openNoteComposer(id=0,prefill='',titlePrefill='',titleManualPrefill=fal
   });
   titleEl.addEventListener('input',()=>{
     const ed=state.noteEditor;if(!ed)return;
-    if(titleEl.value.trim())ed.titleManual=true;
-    else{ed.titleManual=false;refreshAutoNoteTitle();}
+    // Vacío, vuelve a ser automático, pero no se rellena mientras se está escribiendo en él.
+    ed.titleManual=!!titleEl.value.trim();
     markNoteDirty();
   });
+  titleEl.addEventListener('blur',()=>{if(!titleEl.value.trim())refreshAutoNoteTitle();});
 
   $('#noteSave').addEventListener('click',()=>{
     if(saveNoteEditor())toast('Nota guardada');
@@ -1827,6 +1841,7 @@ function eventDetailOverviewHtml(item,alerts,locationButtonId,statusOverride='')
     '</section>'+
     '<section class="event-detail-alerts" aria-label="Recordatorios configurados"><div class="event-detail-alert-title">'+uiIcon('bell')+'<strong>Avisos y recordatorios</strong></div><div class="event-detail-alert-tags">'+alertsLabel+'</div>'+
       (leadTimes.length&&item.voiceEnabled?'<small>Lectura por voz activada</small>':'')+'</section>'+
+    (window.NexoAttachments?.sectionHtml(Number(item.seriesId||item.id),item.recurring?'Se ven en todas las repeticiones.':'')||'')+
     eventParticipantAvatarsHtml(item,'event-participant-avatars--detail')+eventLocationShortcutHtml(item,locationButtonId)+'</div>';
 }
 
@@ -1911,6 +1926,10 @@ function relatedOwnersSectionHtml(kind,id){
     owners.map(r=>'<button type="button" class="linked-owner-open" data-related-owner-open="'+Number(r.id)+'">'+
     '<span class="linked-resource-kind">'+esc(r.type==='task'?'Tarea':'Evento')+'</span>'+
     '<span class="linked-resource-title">'+esc(r.title||'Sin título')+'</span>'+uiIcon('right')+'</button>').join('')+'</section>';
+}
+/** Crea un evento desde una nota, lista o documento y lo deja vinculado al guardar. */
+function createEventFrom(kind,id,title,back=null){
+  window.NexoQuickAdd.open({type:'event',text:title,link:{kind,id:Number(id),title},back});
 }
 function bindRelatedOwners(root=document){
   root.querySelectorAll('[data-related-owner-open]').forEach(b=>b.addEventListener('click',()=>{
@@ -2516,6 +2535,7 @@ function commitCapture({onSaved}={}) {
   };
   if(payload.recurrence!=='none'){if(!date){toast('Indica la fecha de inicio de la serie.');$('#saveCaptureBtn').disabled=false;$('#saveCaptureBtn').textContent='Guardar en Nexo';return;}if(payload.recurrenceUntil&&payload.recurrenceUntil<dueAt){toast('La fecha final debe ser posterior al inicio.');$('#saveCaptureBtn').disabled=false;$('#saveCaptureBtn').textContent='Guardar en Nexo';return;}}
   if(state.attachment){ payload.attachmentPath=state.attachment.path||'';payload.attachmentName=state.attachment.name||'';payload.attachmentMime=state.attachment.mime||''; }
+  const updated=!!state.calendarUpdateItemId;
   const res=parseNative(NexoNative.saveCapture(JSON.stringify(payload)),{});
   $('#saveCaptureBtn').disabled=false; $('#saveCaptureBtn').textContent='Guardar en Nexo';
   if(res.ok){
@@ -2527,7 +2547,6 @@ function commitCapture({onSaved}={}) {
       }
     }
     const avisos=alerts.length?` · ${alerts.length} aviso${alerts.length===1?'':'s'}`:'';
-    const updated=!!state.calendarUpdateItemId;
     toast(updated?'Actualizado desde Calendar':(conflicts.length?`Guardado${avisos} · ya había ${conflicts.length} elemento${conflicts.length===1?'':'s'} a esa hora`:`Guardado en Nexo${avisos}`));
     clearCapture();if(onSaved)onSaved();else navigateBack();
   }
@@ -3669,7 +3688,8 @@ function openList(id,options={}){
 function openListManagement(id){
   const l=parseNative(NexoNative.getList(id),{});if(!l.id){toast('La lista ya no existe.');if(state.lastPanel==='lists')renderListsPanel();return;}
   const entries=parseNative(NexoNative.getListEntries(id),[]),count=entries.length,done=entries.filter(e=>e.checked).length;
-  openModal('Gestionar lista',`<div class="list-manage-summary"><strong>${esc(l.title)}</strong><span>${count} elemento${count===1?'':'s'} · ${done} completado${done===1?'':'s'}</span></div><div class="list-manage-grid"><button id="listRenameAction" class="secondary-button"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-edit"></use></svg> Renombrar</button><button id="listDuplicateAction" class="secondary-button">⧉ Duplicar</button><button id="listResetAction" class="secondary-button" ${done?'':'disabled'}>↺ Reiniciar</button><button id="listClearAction" class="secondary-button" ${count?'':'disabled'}>Vaciar lista</button><button id="listDeleteAction" class="danger-button solid">Eliminar lista</button></div>`);
+  openModal('Gestionar lista',`<div class="list-manage-summary"><strong>${esc(l.title)}</strong><span>${count} elemento${count===1?'':'s'} · ${done} completado${done===1?'':'s'}</span></div><div class="list-manage-grid"><button id="listEventAction" class="secondary-button">${uiIcon('calendar')} Crear evento</button><button id="listRenameAction" class="secondary-button"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-edit"></use></svg> Renombrar</button><button id="listDuplicateAction" class="secondary-button">⧉ Duplicar</button><button id="listResetAction" class="secondary-button" ${done?'':'disabled'}>↺ Reiniciar</button><button id="listClearAction" class="secondary-button" ${count?'':'disabled'}>Vaciar lista</button><button id="listDeleteAction" class="danger-button solid">Eliminar lista</button></div>`);
+  $('#listEventAction').addEventListener('click',()=>{closeModal();createEventFrom('list',id,l.title||'Lista');});
   $('#listRenameAction').addEventListener('click',()=>openRenameListModal(id));
   $('#listDuplicateAction').addEventListener('click',()=>{const newId=Number(NexoNative.duplicateList(id));closeModal();if(newId>0){toast('Lista duplicada');openList(newId);}else toast('No se pudo duplicar la lista.');});
   $('#listResetAction').addEventListener('click',()=>{closeModal();confirmGeneric('Reiniciar lista',`Se desmarcarán los ${done} elemento${done===1?'':'s'} completado${done===1?'':'s'} de “${l.title}”.`,()=>{const n=Number(NexoNative.resetList(id));toast(n?`${n} elemento${n===1?'':'s'} vuelto${n===1?'':'s'} a pendiente.`:'La lista ya estaba reiniciada.');if(state.currentList===id)openList(id);else renderListsPanel();},'Reiniciar');});
@@ -4449,6 +4469,12 @@ window.NexoUI={
     renderDocumentFile();
     if(result.error)showDocumentError(result.error);
   },
+  onAttachmentsChanged(raw){window.NexoAttachments?.changed(raw);},
+  /** Falso solo si había texto pendiente y no se ha podido guardar. */
+  saveNoteBeforeAttaching(){
+    if(!state.noteEditor||!$('#noteTitle')?.value.trim()&&!$('#noteBody')?.value.trim())return true;
+    return !noteHasUnsavedChanges()||saveNoteEditor();
+  },
   onDocumentActionResult(message){toast(message||'No se pudo completar la acción.', '',null,5500);},
   onVoiceTranscribed(text){
     const spoken=String(text||'').trim(),managedBase=managedVoiceFullText(true);
@@ -4557,6 +4583,7 @@ window.NexoUI={
   handleBack(){
     if(!$('#voiceOverlay').classList.contains('hidden')){stopManagedDictation();return true;}
     if(!$('#confirmModal').classList.contains('hidden')){$('#confirmModal').classList.add('hidden');return true;}
+    if(window.NexoAttachments?.handleBack())return true;
     if(!$('#modal').classList.contains('hidden')){closeModal();return true;}
     return navigateBack();
   }
@@ -4972,11 +4999,13 @@ function openDocumentDetail(id){
     <div class="document-detail__actions">
       <button id="documentDetailEdit" type="button" class="secondary-button">${uiIcon("edit")} Editar</button>
       <button id="documentDetailOpen" type="button" class="secondary-button">${uiIcon("eye")} Abrir archivo</button>
+      <button id="documentDetailEvent" type="button" class="secondary-button">${uiIcon("calendar")} Crear evento</button>
       <button id="documentDetailDownload" type="button" class="secondary-button">${uiIcon("download")} Descargar archivo</button>
     </div>
   </div>`);
   $("#modalBody .document-detail").insertAdjacentHTML("beforeend",relatedOwnersSectionHtml("document",Number(id)));bindRelatedOwners($("#modalBody"));
   $("#documentDetailEdit").addEventListener("click",()=>{closeModal();openDocumentEditor(Number(id));});
+  $("#documentDetailEvent").addEventListener("click",()=>createEventFrom("document",id,title,()=>openDocumentDetail(id)));
   $("#documentDetailOpen").addEventListener("click",()=>NexoNative.openDocumentFile(String(i.attachmentPath||""),String(i.attachmentName||""),String(i.attachmentMime||"")));
   $("#documentDetailDownload").addEventListener("click",()=>NexoNative.downloadDocument(Number(id)));
 }

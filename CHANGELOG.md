@@ -1,3 +1,15 @@
+## Nexo 3.12.0 — Fotos y archivos en notas y eventos
+
+- **Adjuntos**: notas y eventos tienen una sección «Adjuntos». «Añadir» permite hacer una foto, elegir una o varias de la galería o adjuntar un archivo (PDF, Word, Excel u otro, hasta 25 MB). No pide permiso de cámara.
+- **Visor de fotos**: a pantalla completa, pasando de una a otra y ampliando con dos dedos o doble toque. Desde ahí se comparte, se guarda una copia o se quita, siempre con confirmación.
+- **Fotos reducidas**: se guardan con 2048 píxeles de lado mayor, porque la copia de seguridad es un único archivo que se vuelve a subir entero. Los archivos se conservan intactos.
+- **Copias**: los adjuntos entran en la copia del teléfono y en la de Google Drive, y vuelven al restaurar.
+- **En una nota nueva** se puede empezar por la foto; si ya hay texto, la nota se guarda antes de abrir la cámara.
+- **En una serie**, los adjuntos se ven en todas las repeticiones. Al compartir una cita con otro Nexo, los adjuntos no viajan.
+- **Crear evento** desde una nota, una lista o un documento: queda vinculado a su origen.
+- **Título de las notas**: se puede borrar entero y escribir otro sin que reaparezca el anterior.
+- Misma base de datos (esquema 35), formato de copia y firma. Actualización opcional, versionCode 200.
+
 ## Nexo 3.11.0 — Compartir agenda
 
 - **Vincular dos Nexo**: en *Ajustes → Compartir agenda* cada persona pone su nombre; una muestra un QR (o un código de seis cifras) y la otra lo lee. Se hace una vez, sin cuentas ni permiso de cámara.
