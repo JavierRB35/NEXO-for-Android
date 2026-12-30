@@ -167,7 +167,7 @@
     // Sin texto todavía, basta con enseñar el día elegido.
     const rows=text?fields():ready&&session.type!=='note'?fields().filter(row=>row[0]==='when'):[];
     if(!rows.some(row=>row[0]===session.open))session.open='';
-    host.innerHTML=(session.medication?`<button type="button" class="quick-add-medication" data-quick-medication>${uiIcon('pill')}<span>Parece una pauta de medicación. <b>Abrir en Medicación</b></span></button>`:'')
+    host.innerHTML=(session.medication&&!session.link?`<button type="button" class="quick-add-medication" data-quick-medication>${uiIcon('pill')}<span>Parece una pauta de medicación. <b>Abrir en Medicación</b></span></button>`:'')
       +(rows.length?`${text?'<h3>Nexo ha entendido</h3>':''}<div class="quick-add-rows">${rows.map(([field,icon,label,value])=>`<div class="quick-add-row" data-quick-field="${field}">
         <button type="button" data-quick-edit="${field}" aria-expanded="${session.open===field}">${uiIcon(icon)}<span><small>${label}</small><strong class="quick-add-value">${esc(value)}</strong></span><em>${session.open===field?'Listo':'Cambiar'}</em></button>
         ${session.open===field?`<div class="quick-add-editor">${editorHtml(field)}</div>`:''}</div>`).join('')}</div>`
@@ -176,6 +176,11 @@
   }
 
   function dismiss(){session=null;closeModal(true);}
+  /** Elemento desde el que se crea el evento; sigue visible hasta guardar. */
+  function linkHtml(){
+    const {link}=session;
+    return link?`<div class="quick-add-link">${uiIcon(RELATED_KIND_ICONS[link.kind])}<span><small>${link.kind==='document'?'Documento asociado':RELATED_KIND_LABELS[link.kind]+' asociada'} al evento</small><strong>${esc(link.title)}</strong></span>${uiIcon('link')}</div>`:'';
+  }
   function save(){
     if(!typed()&&!$('#captureTitle').value.trim()&&!session.noteTitle){toast('Escribe qué quieres guardar.');$('#quickAddText').focus();return;}
     if(session.type==='note'){
@@ -187,7 +192,8 @@
     if(session.type==='event'&&!date){
       session.open='when';draw();toast('Elige el día de la cita.');$('#quickDate')?.focus();return;
     }
-    commitCapture({onSaved:()=>{dismiss();if(state.screen==='calendar'&&date)showDay(date);else refreshCurrent();}});
+    const back=session.back;
+    commitCapture({onSaved:()=>{dismiss();if(back)back();else if(state.screen==='calendar'&&date)showDay(date);else refreshCurrent();}});
   }
   /** El calendario se queda en el día en que se ha guardado. */
   function showDay(iso){
@@ -202,20 +208,22 @@
     navigate('save');refreshCaptureAlertEditor();updateCategorySelectIcon($('#captureCategory'));
   }
 
-  /** options: text, type, date (AAAA-MM-DD), start y end (minutos del día) y agenda (nunca propone nota). */
+  /** options: text, type, date (AAAA-MM-DD), start y end (minutos del día), agenda (nunca propone nota),
+      link ({kind,id,title}: nota, lista o documento que queda asociado) y back (a dónde volver). */
   function open(options={}){
     if(state.capturePendingLinks?.length&&!window.confirm('Hay vínculos preparados. ¿Descartarlos y empezar un elemento nuevo?'))return;
     clearCapture();
     const type=options.type||'event',date=options.date||'';
     session={type,initialType:type,typeChosen:!!options.type,date,start:options.start,end:options.end,agenda:!!options.agenda,
-      open:'',noteTitle:'',medication:false,dirty:false,people:parseNative(NexoNative.getPeople(),[])||[]};
+      open:'',link:options.link||null,back:options.back||null,initialText:String(options.text||''),noteTitle:'',medication:false,dirty:false,people:parseNative(NexoNative.getPeople(),[])||[]};
     state.capturePinnedDate=date;prefill();
+    if(session.link){state.capturePendingLinks=[{...session.link}];markCaptureManual('type');$('#captureType').value='event';}
     show(options.text);
   }
   function show(text=''){
-    openModal('Añadir a Nexo',`<div class="quick-add is-empty">
+    openModal(session.link?'Crear evento':'Añadir a Nexo',`<div class="quick-add is-empty">
       <div class="quick-add-text"><textarea id="quickAddText" rows="2" aria-label="Escribe lo que quieres guardar" placeholder="¿Qué quieres guardar?">${esc(text)}</textarea><button id="quickAddVoice" type="button" aria-label="Dictar">${uiIcon('mic')}</button></div>
-      <div class="quick-add-types" role="group" aria-label="Tipo">${TYPES.map(([type,label])=>`<button type="button" data-quick-type="${type}">${label}</button>`).join('')}</div>
+      ${session.link?linkHtml():`<div class="quick-add-types" role="group" aria-label="Tipo">${TYPES.map(([type,label])=>`<button type="button" data-quick-type="${type}">${label}</button>`).join('')}</div>`}
       <div id="quickAddFields"></div>
       <div class="quick-add-actions"><button id="quickAddMore" class="secondary-button" type="button">Más opciones</button><button id="quickAddSave" class="primary-button" type="button">${uiIcon('save')} Guardar</button></div>
     </div>`);
@@ -237,14 +245,21 @@
     $('#quickAddMore').addEventListener('click',moreOptions);
     $('#quickAddSave').addEventListener('click',save);
     analyze();
+    // Desde una nota ya está casi todo: si solo falta el día, se pide directamente.
+    if(session.link&&!$('#captureDate').value){session.open='when';draw();}
     if(!text)setTimeout(()=>$('#quickAddText')?.focus(),60);
   }
 
   /** closeModal() pregunta antes de perder lo escrito. */
   function preventClose(){
     if(!session)return false;
-    if((typed()||session.dirty)&&!window.confirm('Hay algo sin guardar. ¿Descartarlo?'))return true;
-    session=null;clearCapture();return false;
+    const changed=session.link?typed()!==session.initialText.trim()||session.dirty:typed()||session.dirty;
+    if(changed&&!window.confirm('Hay algo sin guardar. ¿Descartarlo?'))return true;
+    const {back}=session,screen=state.screen;
+    session=null;clearCapture();
+    // Al cancelar se vuelve a la nota, salvo que se haya ido a otro sitio.
+    if(back)setTimeout(()=>{if(state.screen===screen&&$('#modal').classList.contains('hidden'))back();});
+    return false;
   }
   function resume(text){session=paused;paused=null;if(session)show(text);else open({text});}
   window.NexoQuickAdd={open,preventClose,resume};
