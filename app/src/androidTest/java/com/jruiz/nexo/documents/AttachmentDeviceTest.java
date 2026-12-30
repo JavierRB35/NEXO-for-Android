@@ -134,9 +134,9 @@ public class AttachmentDeviceTest {
         long event=item("event");
         AttachmentImporter.camera(app,db,event,jpeg(400,300,ExifInterface.ORIENTATION_NORMAL));
         File photo=stored(event);
-        JSONObject token=service.deleteItem(event);
+        String token=service.deleteItem(event).getString("undoToken");
         assertTrue("Durante «Deshacer» la foto sigue",photo.isFile());
-        service.finalizeDelete(token.toString());
+        assertTrue(service.finalizeDelete(token).getBoolean("ok"));
         assertFalse(photo.exists());
         assertEquals(0,ItemAttachments.list(app,db,event).length());
     }
