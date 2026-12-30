@@ -28,7 +28,7 @@ const classify=text=>JSON.stringify({type:'note',title:text,category:'Otro',dueD
 const records=[{id:20,type:'note',title:'Reunión',body:'Llevar presupuesto'},{id:21,type:'note',title:'Tomar jarabe',body:''},{id:23,type:'document',title:'Dentista el 29 con Ana'}];
 const links=[];let canLink=true;
 const native={
-  getAppVersion:()=>'3.12.0',getDisplayMode:()=>'comfortable',getStartScreen:()=>'today',
+  getAppVersion:()=>'3.12.1',getDisplayMode:()=>'comfortable',getStartScreen:()=>'today',
   getHomeDashboard:()=>JSON.stringify({upcoming:[],today:[event(1,'Vacaciones'),event(2,'Llamar',{type:'task'}),event(3,'Enviado',{type:'task',status:'done'})],
     overdueTasks:[],undatedTasks:[],medicationToday:[]}),
   getPeople:()=>JSON.stringify([{id:4,name:'Ana'},{id:5,name:'Mariana'}]),

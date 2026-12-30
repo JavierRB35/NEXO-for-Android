@@ -81,4 +81,17 @@ editDetails.open=false;editDetails.dispatchEvent(new w.Event('toggle'));
 assert.equal(d.querySelector('.event-detail-overview').hidden,false);
 assert.equal(d.querySelector('#editItemTopBtn').hidden,false);
 
+// Con vínculos, la nota se ve al abrir la cita, sin pulsar «Vínculos».
+modal.querySelector('.event-detail-overview').innerHTML='<section class="event-detail-main">Viernes</section><section class="event-detail-alerts">Avisos</section>';
+const links=d.querySelector('#eventDetailLinksPanel');
+links.innerHTML='<div class="linked-resource-row">Nota</div>';
+editDetails.open=true;editDetails.dispatchEvent(new w.Event('toggle'));
+assert.equal(links.hidden,true,'Al editar se recoge');
+d.querySelector('#editLinkButton').click();
+assert(!links.hidden&&!links.closest('[hidden]'),'Editando se puede seguir abriendo desde «Vínculos»');
+editDetails.open=false;editDetails.dispatchEvent(new w.Event('toggle'));
+assert.equal(links.hidden,false,'La nota vinculada se ve al abrir la cita');
+assert.equal(links.previousElementSibling.className,'event-detail-main','Justo bajo los datos principales');
+assert.equal(d.querySelector('#editLinkButton').getAttribute('aria-expanded'),'true');
+
 console.log('Mapas y ficha compacta: navegación, vínculos y edición visibles OK');

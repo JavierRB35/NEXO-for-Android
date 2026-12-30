@@ -15,7 +15,7 @@ function extract(name){
 }
 assert(index.includes('id="nx-icon-link"'));
 assert(src.includes("uiIcon('link')+' Vincular"));
-assert(src.includes("uiIcon('link')+' Vinculados"));
+assert(src.includes("uiIcon('link')+(links.length?' Vinculado a':' Vinculados')"));
 assert(css.includes('.upcoming-card__links')&&css.includes('#1263b5'));
 assert(css.includes('.linked-add-count'));
 assert(!src.includes('function eventLinkIndicatorHtml('), 'No repetir contador fuera del botón Vincular');

@@ -1,8 +1,8 @@
 /* Catálogo funcional público, versionado y validado en cada Release. */
 window.NexoProductCatalog = {
   "schemaVersion": 1,
-  "versionName": "3.12.0",
-  "releaseNotes": "Fotos y archivos en notas y eventos: haz una foto o elígela de la galería, o adjunta un PDF u otro archivo; entran en tu copia de seguridad. Además, crea un evento desde una nota, una lista o un documento, y ya puedes borrar entero el título de una nota sin que reaparezca. Actualización opcional.",
+  "versionName": "3.12.1",
+  "releaseNotes": "Al abrir un evento creado desde una nota, una lista o un documento ves «Vinculado a» y puedes ir a su origen con un toque. También en los eventos que ya tenías. Actualización opcional.",
   "developer": "Carlos Javier Ruiz Bermúdez",
   "copyrightYear": 2026,
   "sections": [
