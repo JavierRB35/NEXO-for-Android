@@ -1218,6 +1218,7 @@ function openNoteReader(id){
       <button id="noteReaderShare" class="secondary-button" type="button">${uiIcon('share')} Compartir</button>
       <button id="noteReaderPin" class="icon-action" type="button" aria-pressed="${!!note.favorite}" title="${note.favorite?'Quitar de fijadas':'Fijar arriba'}" aria-label="${note.favorite?'Quitar de fijadas':'Fijar arriba'}">${uiIcon('pushpin')}</button>
       <button id="noteReaderDelete" class="icon-action icon-action--danger" type="button" title="Eliminar nota" aria-label="Eliminar nota">${uiIcon('trash')}</button>
+      <button id="noteReaderEvent" class="secondary-button" type="button">${uiIcon('calendar')} Crear evento</button>
       <div class="note-reader-font-controls" role="group" aria-label="Tamaño del texto">
         <button id="noteReaderFontDown" type="button" aria-label="Reducir letra" title="Reducir letra">A−</button>
         <button id="noteReaderFontUp" type="button" aria-label="Ampliar letra" title="Ampliar letra">A+</button>
@@ -1231,6 +1232,7 @@ function openNoteReader(id){
   bindRelatedOwners($('#modalBody'));
   $('#noteReaderEdit').addEventListener('click',()=>openNoteComposer(Number(note.id)));
   $('#noteReaderShare').addEventListener('click',()=>NexoNative.shareNexoItem(Number(note.id),0,false));
+  $('#noteReaderEvent').addEventListener('click',()=>createEventFrom('note',note.id,note.title||'Nota sin título',()=>openNoteReader(note.id)));
   $('#noteReaderDelete').addEventListener('click',()=>confirmDeleteItem(note));
   $('#noteReaderPin').addEventListener('click',()=>{
     if(!window.NexoNotes.setPinned(note.id,!note.favorite)){toast('No se pudo cambiar la nota.');return;}
@@ -1912,6 +1914,10 @@ function relatedOwnersSectionHtml(kind,id){
     '<span class="linked-resource-kind">'+esc(r.type==='task'?'Tarea':'Evento')+'</span>'+
     '<span class="linked-resource-title">'+esc(r.title||'Sin título')+'</span>'+uiIcon('right')+'</button>').join('')+'</section>';
 }
+/** Crea un evento desde una nota, lista o documento y lo deja vinculado al guardar. */
+function createEventFrom(kind,id,title,back=null){
+  window.NexoQuickAdd.open({type:'event',text:title,link:{kind,id:Number(id),title},back});
+}
 function bindRelatedOwners(root=document){
   root.querySelectorAll('[data-related-owner-open]').forEach(b=>b.addEventListener('click',()=>{
     if(!closeModal())return;
@@ -2516,6 +2522,7 @@ function commitCapture({onSaved}={}) {
   };
   if(payload.recurrence!=='none'){if(!date){toast('Indica la fecha de inicio de la serie.');$('#saveCaptureBtn').disabled=false;$('#saveCaptureBtn').textContent='Guardar en Nexo';return;}if(payload.recurrenceUntil&&payload.recurrenceUntil<dueAt){toast('La fecha final debe ser posterior al inicio.');$('#saveCaptureBtn').disabled=false;$('#saveCaptureBtn').textContent='Guardar en Nexo';return;}}
   if(state.attachment){ payload.attachmentPath=state.attachment.path||'';payload.attachmentName=state.attachment.name||'';payload.attachmentMime=state.attachment.mime||''; }
+  const updated=!!state.calendarUpdateItemId;
   const res=parseNative(NexoNative.saveCapture(JSON.stringify(payload)),{});
   $('#saveCaptureBtn').disabled=false; $('#saveCaptureBtn').textContent='Guardar en Nexo';
   if(res.ok){
@@ -2527,7 +2534,6 @@ function commitCapture({onSaved}={}) {
       }
     }
     const avisos=alerts.length?` · ${alerts.length} aviso${alerts.length===1?'':'s'}`:'';
-    const updated=!!state.calendarUpdateItemId;
     toast(updated?'Actualizado desde Calendar':(conflicts.length?`Guardado${avisos} · ya había ${conflicts.length} elemento${conflicts.length===1?'':'s'} a esa hora`:`Guardado en Nexo${avisos}`));
     clearCapture();if(onSaved)onSaved();else navigateBack();
   }
@@ -3669,7 +3675,8 @@ function openList(id,options={}){
 function openListManagement(id){
   const l=parseNative(NexoNative.getList(id),{});if(!l.id){toast('La lista ya no existe.');if(state.lastPanel==='lists')renderListsPanel();return;}
   const entries=parseNative(NexoNative.getListEntries(id),[]),count=entries.length,done=entries.filter(e=>e.checked).length;
-  openModal('Gestionar lista',`<div class="list-manage-summary"><strong>${esc(l.title)}</strong><span>${count} elemento${count===1?'':'s'} · ${done} completado${done===1?'':'s'}</span></div><div class="list-manage-grid"><button id="listRenameAction" class="secondary-button"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-edit"></use></svg> Renombrar</button><button id="listDuplicateAction" class="secondary-button">⧉ Duplicar</button><button id="listResetAction" class="secondary-button" ${done?'':'disabled'}>↺ Reiniciar</button><button id="listClearAction" class="secondary-button" ${count?'':'disabled'}>Vaciar lista</button><button id="listDeleteAction" class="danger-button solid">Eliminar lista</button></div>`);
+  openModal('Gestionar lista',`<div class="list-manage-summary"><strong>${esc(l.title)}</strong><span>${count} elemento${count===1?'':'s'} · ${done} completado${done===1?'':'s'}</span></div><div class="list-manage-grid"><button id="listEventAction" class="secondary-button">${uiIcon('calendar')} Crear evento</button><button id="listRenameAction" class="secondary-button"><svg class="ui-icon" aria-hidden="true"><use href="#nx-icon-edit"></use></svg> Renombrar</button><button id="listDuplicateAction" class="secondary-button">⧉ Duplicar</button><button id="listResetAction" class="secondary-button" ${done?'':'disabled'}>↺ Reiniciar</button><button id="listClearAction" class="secondary-button" ${count?'':'disabled'}>Vaciar lista</button><button id="listDeleteAction" class="danger-button solid">Eliminar lista</button></div>`);
+  $('#listEventAction').addEventListener('click',()=>{closeModal();createEventFrom('list',id,l.title||'Lista');});
   $('#listRenameAction').addEventListener('click',()=>openRenameListModal(id));
   $('#listDuplicateAction').addEventListener('click',()=>{const newId=Number(NexoNative.duplicateList(id));closeModal();if(newId>0){toast('Lista duplicada');openList(newId);}else toast('No se pudo duplicar la lista.');});
   $('#listResetAction').addEventListener('click',()=>{closeModal();confirmGeneric('Reiniciar lista',`Se desmarcarán los ${done} elemento${done===1?'':'s'} completado${done===1?'':'s'} de “${l.title}”.`,()=>{const n=Number(NexoNative.resetList(id));toast(n?`${n} elemento${n===1?'':'s'} vuelto${n===1?'':'s'} a pendiente.`:'La lista ya estaba reiniciada.');if(state.currentList===id)openList(id);else renderListsPanel();},'Reiniciar');});
@@ -4972,11 +4979,13 @@ function openDocumentDetail(id){
     <div class="document-detail__actions">
       <button id="documentDetailEdit" type="button" class="secondary-button">${uiIcon("edit")} Editar</button>
       <button id="documentDetailOpen" type="button" class="secondary-button">${uiIcon("eye")} Abrir archivo</button>
+      <button id="documentDetailEvent" type="button" class="secondary-button">${uiIcon("calendar")} Crear evento</button>
       <button id="documentDetailDownload" type="button" class="secondary-button">${uiIcon("download")} Descargar archivo</button>
     </div>
   </div>`);
   $("#modalBody .document-detail").insertAdjacentHTML("beforeend",relatedOwnersSectionHtml("document",Number(id)));bindRelatedOwners($("#modalBody"));
   $("#documentDetailEdit").addEventListener("click",()=>{closeModal();openDocumentEditor(Number(id));});
+  $("#documentDetailEvent").addEventListener("click",()=>createEventFrom("document",id,title,()=>openDocumentDetail(id)));
   $("#documentDetailOpen").addEventListener("click",()=>NexoNative.openDocumentFile(String(i.attachmentPath||""),String(i.attachmentName||""),String(i.attachmentMime||"")));
   $("#documentDetailDownload").addEventListener("click",()=>NexoNative.downloadDocument(Number(id)));
 }
